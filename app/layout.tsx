@@ -13,8 +13,8 @@ const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-serif" });
 
 export const metadata: Metadata = {
   title: {
-    default: "Academic Peer Review",
-    template: "%s · Academic Peer Review",
+    default: "Acadex · Academic Peer Review",
+    template: "%s · Acadex",
   },
   description:
     "Peer review for academic conferences: submit papers, review them anonymously, decide with confidence.",

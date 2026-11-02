@@ -18,6 +18,8 @@ import {
 } from "@/lib/files/validate";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { fillReviewerPlaces, LIVE_ASSIGNMENT, settleReviews } from "@/lib/matching";
+import { findOrganiserIds, queueNotices } from "@/lib/notifications";
+import { toOrganiser } from "@/lib/notifications/messages";
 import { storage } from "@/lib/storage";
 
 /**
@@ -75,7 +77,7 @@ function paperSelect(reviewerId: string) {
           select: {
             id: true,
             score: true,
-            recommend: true,
+            justification: true,
             comments: true,
             status: true,
             submittedAt: true,
@@ -111,7 +113,7 @@ const QUEUE_SELECT = {
   dueAt: true,
   assignedAt: true,
   completedAt: true,
-  review: { select: { status: true, score: true, recommend: true } },
+  review: { select: { status: true, score: true } },
   submission: {
     select: {
       id: true,
@@ -215,7 +217,7 @@ export async function declineAssignment(
 
     // The replacement is chosen by the system, not by the person declining.
     const system = { id: null, role: "SYSTEM" } as const;
-    await fillReviewerPlaces(tx, submissionId, system, { tiebreaker: assignment.isTiebreaker });
+    await fillReviewerPlaces(tx, submissionId, system);
     await settleReviews(tx, submissionId, system);
     return { ok: true } as const;
   });
@@ -226,7 +228,7 @@ export async function declineAssignment(
 
 // ── Writing the review ─────────────────────────────────────────────────────
 
-export type ReviewInput = { score: number | null; recommend: boolean | null; comments: string };
+export type ReviewInput = { score: number | null; justification: string; comments: string };
 
 /** The reviewer's open assignment on a paper, if the review can still be written. */
 async function openAssignment(tx: Prisma.TransactionClient, reviewerId: string, id: string) {
@@ -265,7 +267,7 @@ export async function saveReview(
 
     const data = {
       score: input.score,
-      recommend: input.recommend,
+      justification: input.justification.trim().slice(0, 5000) || null,
       comments: input.comments.trim().slice(0, 20_000) || null,
     };
     await tx.review.upsert({
@@ -285,22 +287,26 @@ export type SubmitReviewResult =
 /** What is still missing before a review can be sent. */
 export function missingFromReview(review: {
   score: number | null;
-  recommend: boolean | null;
+  justification: string | null;
   comments: string | null;
 }): string[] {
   const missing: string[] = [];
-  if (!review.score || review.score < 1 || review.score > 5) missing.push("a score from 1 to 5");
-  if (review.recommend === null) missing.push("your recommendation");
+  if (!review.score || review.score < 1 || review.score > 3) {
+    missing.push("a score (3 fully accept, 2 partially accept, 1 reject)");
+  }
   if (!review.comments || review.comments.trim().length < 20) {
-    missing.push("comments for the authors (at least a sentence or two)");
+    missing.push("your feedback on the paper (at least a sentence or two)");
+  }
+  if (!review.justification || review.justification.trim().length < 10) {
+    missing.push("a brief justification for your score");
   }
   return missing;
 }
 
 /**
- * Sends the review. It cannot be changed afterwards. If it was the last one
- * the paper was waiting for, the organisers are told it is ready for a
- * decision — or, if the reviews disagree, a tie-breaker is found first.
+ * Sends the review. It cannot be changed afterwards. The organisers are told
+ * each time a review comes in, and when the last one does, that the paper is
+ * ready for a decision.
  */
 export async function submitReview(
   reviewer: SessionUser,
@@ -318,7 +324,13 @@ export async function submitReview(
       select: {
         id: true,
         review: {
-          select: { id: true, status: true, score: true, recommend: true, comments: true },
+          select: {
+            id: true,
+            status: true,
+            score: true,
+            justification: true,
+            comments: true,
+          },
         },
       },
     });
@@ -348,11 +360,38 @@ export async function submitReview(
         actorId: reviewer.id,
         actorRole: reviewer.role,
         ip: ip ?? null,
-        metadata: { score: review.score, recommend: review.recommend },
+        metadata: { score: review.score },
       },
     });
 
-    await settleReviews(tx, submissionId, reviewer);
+    const complete = await settleReviews(tx, submissionId, reviewer);
+    if (!complete) {
+      // The last review is announced as "ready for a decision" instead.
+      const paper = await tx.submission.findUniqueOrThrow({
+        where: { id: submissionId },
+        select: {
+          id: true,
+          reference: true,
+          title: true,
+          conferenceId: true,
+          conference: { select: { reviewersPerPaper: true } },
+          assignments: { where: { status: "COMPLETED" }, select: { id: true } },
+        },
+      });
+      const message = toOrganiser.reviewSubmitted(
+        paper,
+        paper.assignments.length,
+        Math.max(paper.conference.reviewersPerPaper, paper.assignments.length),
+      );
+      await queueNotices(
+        tx,
+        (await findOrganiserIds(tx, paper.conferenceId)).map((userId) => ({
+          userId,
+          submissionId,
+          message,
+        })),
+      );
+    }
     return { ok: true };
   });
 
@@ -425,7 +464,7 @@ export async function confirmAnnotatedUpload(
     if (!saved.review) {
       const created = await saveReview(reviewer, submissionId, {
         score: null,
-        recommend: null,
+        justification: "",
         comments: "",
       });
       if (!created.ok) return created;

@@ -9,7 +9,7 @@ import {
 } from "@/app/(user)/dashboard/papers/[id]/panels";
 import { BackLink } from "@/components/back-link";
 import { RoleArea } from "@/components/role-area";
-import { Recommendation, ScoreMeter } from "@/components/score";
+import { ScoreBadge } from "@/components/score";
 import { StatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/guards";
@@ -122,12 +122,18 @@ export default async function PaperPage({ params }: PageProps<"/dashboard/papers
                 <li key={review.reviewer} className="glass space-y-4 rounded-2xl p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-medium">{review.reviewer}</h3>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <ScoreMeter score={review.score} />
-                      <Recommendation recommend={review.recommend} />
-                    </div>
+                    <ScoreBadge score={review.score} />
                   </div>
-                  <p className="leading-relaxed whitespace-pre-line">{review.comments}</p>
+                  {review.justification && (
+                    <div className="space-y-1">
+                      <p className="text-muted-foreground text-xs font-medium">Why this score</p>
+                      <p className="leading-relaxed whitespace-pre-line">{review.justification}</p>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <p className="text-muted-foreground text-xs font-medium">Feedback</p>
+                    <p className="leading-relaxed whitespace-pre-line">{review.comments}</p>
+                  </div>
                   {review.markedUpCopy && (
                     <Button asChild variant="outline" size="lg">
                       <a

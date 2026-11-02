@@ -120,6 +120,8 @@ enum NotificationType {
   DEADLINE_APPROACHING
 
   // to the organisers
+  REVIEW_SUBMITTED
+  REVIEWERS_MATCHED
   NEEDS_REVIEWERS
   REVIEWS_COMPLETE
   REVIEW_OVERDUE
@@ -163,12 +165,13 @@ model User {
   reviewerProfile      ReviewerProfile?
   sessions             Session[]
   tokens               Token[]
-  submissions          Submission[]          @relation("SubmissionAuthor")
-  decisionsMade        Submission[]          @relation("SubmissionDecider")
-  assignmentsToReview  Assignment[]          @relation("AssignmentReviewer")
-  assignmentsMade      Assignment[]          @relation("AssignmentAssigner")
+  submissions          Submission[]            @relation("SubmissionAuthor")
+  decisionsMade        Submission[]            @relation("SubmissionDecider")
+  assignmentsToReview  Assignment[]            @relation("AssignmentReviewer")
+  assignmentsMade      Assignment[]            @relation("AssignmentAssigner")
   organising           ConferenceOrganiser[]
-  conferencesRequested Conference[]          @relation("ConferenceRequester")
+  participating        ConferenceParticipant[]
+  conferencesRequested Conference[]            @relation("ConferenceRequester")
   paymentsRecorded     Payment[]
   uploadedFiles        StoredFile[]
   notifications        Notification[]
@@ -300,13 +303,21 @@ model Conference {
   approvedAt     DateTime?
   declineReason  String?
 
+  /// The secret in the conference's private signup link (/join/<token>).
+  /// Anyone with the link can join while the call is open; the organiser can
+  /// replace it if it is shared too widely.
+  joinToken           String?   @unique
+  /// When the organiser last emailed every reviewer their assignments.
+  reviewersNotifiedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organisers  ConferenceOrganiser[]
-  submissions Submission[]
-  payments    Payment[]
-  invoices    Invoice[]
+  organisers   ConferenceOrganiser[]
+  participants ConferenceParticipant[]
+  submissions  Submission[]
+  payments     Payment[]
+  invoices     Invoice[]
 
   @@index([submissionsCloseAt])
   @@index([status])
@@ -320,6 +331,21 @@ model ConferenceOrganiser {
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   addedAt DateTime @default(now())
+
+  @@id([conferenceId, userId])
+  @@index([userId])
+}
+
+/// Someone who joined a conference through its private link. Participants
+/// submit papers and review each other's; nobody reviews their own paper.
+model ConferenceParticipant {
+  conferenceId String     @db.Uuid
+  conference   Conference @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  joinedAt DateTime @default(now())
 
   @@id([conferenceId, userId])
   @@index([userId])
@@ -505,6 +531,10 @@ model Assignment {
   /// How many of the deadline reminders (7, 3 and 1 days before) have gone.
   remindersSent Int @default(0)
 
+  /// When the reviewer was emailed about this paper. Null until the organiser
+  /// presses "Notify reviewers"; reminders only go to notified assignments.
+  notifiedAt DateTime?
+
   declineReason    String?
   /// The reviewer declined because they know the author or the work.
   conflictDeclared Boolean @default(false)
@@ -531,11 +561,12 @@ model Review {
   assignmentId String     @unique @db.Uuid
   assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
 
-  /// 1 (poor) to 5 (excellent).
-  score     Int?
-  /// Whether the reviewer recommends the paper for the conference.
-  recommend Boolean?
-  comments  String?
+  /// 3 = fully accept, 2 = partially accept, 1 = reject.
+  score         Int?
+  /// Why the reviewer chose that score.
+  justification String?
+  /// Feedback on the paper for its authors.
+  comments      String?
 
   status ReviewStatus @default(DRAFT)
 

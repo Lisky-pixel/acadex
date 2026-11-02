@@ -11,7 +11,7 @@ import { BackLink } from "@/components/back-link";
 import { DocumentPane } from "@/components/document-pane";
 import { FormMessage } from "@/components/form";
 import { RoleArea } from "@/components/role-area";
-import { Recommendation, ScoreMeter } from "@/components/score";
+import { ScoreBadge } from "@/components/score";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/guards";
 import { toReviewerPaperDTO } from "@/lib/dto/review";
@@ -27,7 +27,7 @@ export default async function ReviewPage({
   params,
   searchParams,
 }: PageProps<"/reviewer/reviews/[id]">) {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
   const { id } = await params;
   if (!isUuid(id)) notFound();
 
@@ -159,7 +159,7 @@ export default async function ReviewPage({
                   paperId={paper.id}
                   initial={{
                     score: paper.review?.score ?? null,
-                    recommend: paper.review?.recommend ?? null,
+                    justification: paper.review?.justification ?? "",
                     comments: paper.review?.comments ?? "",
                   }}
                 />
@@ -191,12 +191,22 @@ export default async function ReviewPage({
                 Your review
               </h2>
               <div className="flex flex-wrap items-center gap-3">
-                {paper.review.score && <ScoreMeter score={paper.review.score} />}
-                {paper.review.recommend !== null && (
-                  <Recommendation recommend={paper.review.recommend} />
-                )}
+                {paper.review.score ? <ScoreBadge score={paper.review.score} /> : null}
               </div>
-              <p className="text-sm leading-relaxed whitespace-pre-line">{paper.review.comments}</p>
+              {paper.review.justification && (
+                <div className="space-y-1">
+                  <p className="text-muted-foreground text-xs font-medium">Why this score</p>
+                  <p className="text-sm leading-relaxed whitespace-pre-line">
+                    {paper.review.justification}
+                  </p>
+                </div>
+              )}
+              <div className="space-y-1">
+                <p className="text-muted-foreground text-xs font-medium">Feedback</p>
+                <p className="text-sm leading-relaxed whitespace-pre-line">
+                  {paper.review.comments}
+                </p>
+              </div>
               {paper.review.markedUpCopy && (
                 <Button asChild variant="outline" size="lg">
                   <a href={`/reviewer/reviews/${paper.id}/annotated`}>

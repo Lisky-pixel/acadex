@@ -5,19 +5,21 @@ import { AuthCard } from "@/app/(auth)/auth-card";
 import { RegisterForm } from "@/app/(auth)/forms";
 import { getCurrentSession } from "@/lib/auth/guards";
 import { HOME_PATH } from "@/lib/auth/routes";
-import { findDisciplines } from "@/lib/submissions";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata: Metadata = { title: "Organise a conference" };
 
-export default async function RegisterPage({ searchParams }: PageProps<"/register">) {
+/**
+ * Signup for conference organisers. Authors and reviewers do not sign up
+ * here: they join a conference through the private link its organisers share.
+ */
+export default async function RegisterPage() {
   const session = await getCurrentSession();
   if (session) redirect(HOME_PATH[session.user.role]);
-  const [{ as }, disciplines] = await Promise.all([searchParams, findDisciplines()]);
 
   return (
     <AuthCard
-      title="Create an account"
-      description="Submit papers, review in your discipline, or run a conference's peer review."
+      title="Organise a conference"
+      description="Create your organiser account. You can then request your conference, and once it is approved, share its private signup link with your authors."
       footer={
         <>
           Already have an account?{" "}
@@ -27,10 +29,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
         </>
       }
     >
-      <RegisterForm
-        disciplines={disciplines}
-        initialType={as === "reviewer" || as === "submitter" || as === "organiser" ? as : ""}
-      />
+      <RegisterForm />
     </AuthCard>
   );
 }

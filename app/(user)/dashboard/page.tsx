@@ -12,27 +12,39 @@ import Link from "next/link";
 import { RoleArea } from "@/components/role-area";
 import { StatTiles } from "@/components/stat-tiles";
 import { StatusPill } from "@/components/status-pill";
+import { FormMessage } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/guards";
 import { toUserPaperDTO } from "@/lib/dto/submission";
 import { formatDate } from "@/lib/format";
-import { findOpenConferences, findOwnPapers } from "@/lib/submissions";
+import { findJoinedConferences } from "@/lib/participants";
+import { findOwnPapers } from "@/lib/submissions";
 import { STAGE_LABEL, STAGE_TONE } from "@/lib/submissions/stage";
 
 export const metadata: Metadata = { title: "My papers" };
 
-export default async function MyPapersPage() {
+export default async function MyPapersPage({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireRole("USER", "REVIEWER");
-  const [records, conferences] = await Promise.all([findOwnPapers(user.id), findOpenConferences()]);
+  const { joined } = await searchParams;
+  const [records, conferences] = await Promise.all([
+    findOwnPapers(user.id),
+    findJoinedConferences(user.id),
+  ]);
   const papers = records.map((record) => toUserPaperDTO(record));
 
   return (
     <RoleArea
       user={user}
       title="My papers"
-      description="Submit to a conference and follow each paper through review."
+      description="Submit to the conferences you have joined and follow each paper through review."
       current="/dashboard"
     >
+      {joined === "1" && (
+        <FormMessage tone="success">
+          You have joined the conference. You can submit your paper below.
+        </FormMessage>
+      )}
+
       {papers.length > 0 && (
         <StatTiles
           stats={[
@@ -59,11 +71,12 @@ export default async function MyPapersPage() {
 
       <section aria-labelledby="open-calls" className="space-y-4">
         <h2 id="open-calls" className="font-heading text-2xl font-medium">
-          Open calls for papers
+          Your conferences
         </h2>
         {conferences.length === 0 ? (
           <p className="glass text-muted-foreground rounded-2xl p-6 leading-relaxed">
-            No conference is taking papers right now. Calls appear here as soon as they open.
+            You have not joined a conference yet. Conference organisers share a private signup link
+            with their authors; open it while signed in to join.
           </p>
         ) : (
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
@@ -80,7 +93,11 @@ export default async function MyPapersPage() {
                   <p className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarClock aria-hidden className="size-4" />
-                      Closes {formatDate(conference.submissionsCloseAt)}
+                      {conference.upcoming
+                        ? `Opens ${formatDate(conference.opensAt)}`
+                        : conference.acceptingPapers
+                          ? `Closes ${formatDate(conference.closesAt)}`
+                          : `Closed · reviews due ${formatDate(conference.reviewDeadline)}`}
                     </span>
                     {conference.venue && (
                       <span className="inline-flex items-center gap-1.5">
@@ -96,12 +113,22 @@ export default async function MyPapersPage() {
                   )}
                 </div>
                 <div>
-                  <Button asChild size="lg" className="h-10 px-4 text-sm">
-                    <Link href={`/dashboard/papers/new?conference=${conference.id}`}>
-                      <Send aria-hidden />
-                      Submit a paper
-                    </Link>
-                  </Button>
+                  {conference.acceptingPapers ? (
+                    <Button asChild size="lg" className="h-10 px-4 text-sm">
+                      <Link href={`/dashboard/papers/new?conference=${conference.id}`}>
+                        <Send aria-hidden />
+                        Submit a paper
+                      </Link>
+                    </Button>
+                  ) : conference.upcoming ? (
+                    <p className="text-muted-foreground text-sm">
+                      You can submit once the call opens.
+                    </p>
+                  ) : (
+                    <Button asChild variant="outline" size="lg" className="h-10 px-4 text-sm">
+                      <Link href="/reviewer">Papers to review</Link>
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
@@ -115,7 +142,7 @@ export default async function MyPapersPage() {
         </h2>
         {papers.length === 0 ? (
           <p className="glass text-muted-foreground rounded-2xl p-6 leading-relaxed">
-            You have not submitted a paper yet. Choose an open call above to start.
+            You have not submitted a paper yet. Choose one of your conferences above to start.
           </p>
         ) : (
           <ul className="glass divide-border divide-y overflow-hidden rounded-2xl">

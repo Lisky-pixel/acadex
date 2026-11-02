@@ -1,31 +1,39 @@
 import { db } from "@/lib/db";
 import { kickEmailDispatch } from "@/lib/email/outbox";
 import { formatDate } from "@/lib/format";
-import type { Prisma } from "@/lib/generated/prisma/client";
+import type { Prisma, SubmissionStatus } from "@/lib/generated/prisma/client";
 import {
   type Candidate,
   dueDateFor,
   eligibleReviewers,
-  needsTiebreaker,
   pickReviewers,
 } from "@/lib/matching/select";
 import { findOrganiserIds, type Notice, queueNotices } from "@/lib/notifications";
 import { type SubmissionRef, toOrganiser, toReviewer } from "@/lib/notifications/messages";
-import { type Actor, SYSTEM_ACTOR, transition } from "@/lib/workflow/state-machine";
+import { type Actor, transition } from "@/lib/workflow/state-machine";
 
 /**
- * Giving papers to reviewers, and noticing when a paper's reviews are done.
+ * Giving papers to reviewers, telling them, and noticing when a paper's
+ * reviews are done.
  *
- * Every function that assigns holds a per-conference lock for the length of
- * its transaction, so two matching runs — or a run and a reviewer declining
- * at the same moment — cannot both count a reviewer as having room and give
- * them more papers than the conference allows.
+ * Reviewers are the conference's participants who submitted a paper: peer
+ * review among the people taking part. Every function that assigns holds a
+ * per-conference lock for the length of its transaction, so two matching runs
+ * — or a run and a reviewer declining at the same moment — cannot both count
+ * a participant as having room.
+ *
+ * Matching is silent. Reviewers are emailed when an organiser presses
+ * "Notify reviewers" (`notifyReviewers`); after that, anyone newly assigned
+ * (a replacement for a decline, say) is emailed straight away.
  *
  * The rules for who may be chosen are in lib/matching/select.ts.
  */
 
 /** Assignments that still count: offered, being worked on, or done. */
 export const LIVE_ASSIGNMENT = ["PENDING", "ACCEPTED", "COMPLETED"] as const;
+
+/** Papers whose authors are reviewers: submitted and not withdrawn. */
+const IN_PLAY = { notIn: ["DRAFT", "WITHDRAWN"] as SubmissionStatus[] };
 
 class RollBack extends Error {}
 
@@ -44,9 +52,15 @@ const PAPER_SELECT = {
   conferenceId: true,
   author: { select: { institution: true } },
   conference: {
-    select: { reviewersPerPaper: true, maxPapersPerReviewer: true, reviewDeadline: true },
+    select: {
+      name: true,
+      reviewersPerPaper: true,
+      maxPapersPerReviewer: true,
+      reviewDeadline: true,
+      reviewersNotifiedAt: true,
+    },
   },
-  assignments: { select: { reviewerId: true, status: true, isTiebreaker: true } },
+  assignments: { select: { reviewerId: true, status: true } },
 } satisfies Prisma.SubmissionSelect;
 
 type PaperForMatching = Prisma.SubmissionGetPayload<{ select: typeof PAPER_SELECT }>;
@@ -60,19 +74,45 @@ function refOf(paper: PaperForMatching): SubmissionRef {
   };
 }
 
-/** Every active reviewer, with how many papers they hold in this conference. */
+/**
+ * The conference's reviewers: participants with a paper in play, with the
+ * disciplines of their own papers, how many papers they already hold, and
+ * how many of their own papers (other than `forPaperId`) are still short of
+ * reviewers.
+ */
 async function loadCandidates(
   tx: Prisma.TransactionClient,
   conferenceId: string,
+  reviewersPerPaper: number,
+  forPaperId: string,
 ): Promise<Candidate[]> {
-  // One after the other: a transaction is a single connection, and
-  // overlapping queries on it are not allowed.
-  const reviewers = await tx.user.findMany({
-    where: { role: "REVIEWER", status: "ACTIVE", reviewerProfile: { isNot: null } },
+  // One after the other: a transaction is a single connection.
+  const participants = await tx.conferenceParticipant.findMany({
+    where: {
+      conferenceId,
+      user: {
+        status: "ACTIVE",
+        submissions: { some: { conferenceId, status: IN_PLAY } },
+      },
+    },
     select: {
-      id: true,
-      institution: true,
-      reviewerProfile: { select: { disciplines: { select: { id: true } } } },
+      user: {
+        select: {
+          id: true,
+          institution: true,
+          submissions: {
+            where: { conferenceId, status: IN_PLAY },
+            select: {
+              id: true,
+              disciplineId: true,
+              institution: true,
+              _count: {
+                select: { assignments: { where: { status: { in: [...LIVE_ASSIGNMENT] } } } },
+              },
+            },
+          },
+        },
+      },
     },
   });
   const loads = await tx.assignment.groupBy({
@@ -82,26 +122,31 @@ async function loadCandidates(
   });
   const loadOf = new Map(loads.map((row) => [row.reviewerId, row._count._all]));
 
-  return reviewers.map((reviewer) => ({
-    id: reviewer.id,
-    institution: reviewer.institution,
-    disciplineIds: reviewer.reviewerProfile?.disciplines.map((discipline) => discipline.id) ?? [],
-    load: loadOf.get(reviewer.id) ?? 0,
+  return participants.map(({ user }) => ({
+    id: user.id,
+    institution: user.institution ?? user.submissions[0]?.institution ?? null,
+    disciplineIds: user.submissions
+      .map((submission) => submission.disciplineId)
+      .filter((id): id is string => id !== null),
+    load: loadOf.get(user.id) ?? 0,
+    waiting: user.submissions.filter(
+      (submission) =>
+        submission.id !== forPaperId && submission._count.assignments < reviewersPerPaper,
+    ).length,
   }));
 }
 
 export type FillResult = { assigned: string[]; missing: number };
 
 /**
- * Fills a paper's open reviewer places from the pool, inside the caller's
- * transaction. With `tiebreaker`, adds exactly one extra reviewer, marked as
- * the tie-breaker. Tells the organisers when places could not be filled.
+ * Fills a paper's open reviewer places from the participants, inside the
+ * caller's transaction. Tells the organisers when places could not be filled.
  */
 export async function fillReviewerPlaces(
   tx: Prisma.TransactionClient,
   submissionId: string,
   actor: Actor,
-  options: { tiebreaker?: boolean; now?: Date } = {},
+  options: { now?: Date } = {},
 ): Promise<FillResult> {
   const paper = await tx.submission.findUniqueOrThrow({
     where: { id: submissionId },
@@ -112,24 +157,29 @@ export async function fillReviewerPlaces(
   const live = paper.assignments.filter((assignment) =>
     (LIVE_ASSIGNMENT as readonly string[]).includes(assignment.status),
   );
-  const needed = options.tiebreaker
-    ? 1
-    : paper.conference.reviewersPerPaper -
-      live.filter((assignment) => !assignment.isTiebreaker).length;
+  const needed = paper.conference.reviewersPerPaper - live.length;
   if (needed <= 0) return { assigned: [], missing: 0 };
 
   const eligible = eligibleReviewers({
-    candidates: await loadCandidates(tx, paper.conferenceId),
-    disciplineId: paper.disciplineId,
-    excludedInstitutions: [paper.institution, paper.author.institution],
+    candidates: await loadCandidates(
+      tx,
+      paper.conferenceId,
+      paper.conference.reviewersPerPaper,
+      paper.id,
+    ),
     excludedIds: [paper.authorId, ...paper.assignments.map((assignment) => assignment.reviewerId)],
     maxLoad: paper.conference.maxPapersPerReviewer,
   });
-  const chosen = pickReviewers(eligible, needed);
+  const chosen = pickReviewers(eligible, needed, {
+    disciplineId: paper.disciplineId,
+    institutions: [paper.institution, paper.author.institution],
+  });
 
   const now = options.now ?? new Date();
   const dueAt = dueDateFor(paper.conference.reviewDeadline, now);
   const ref = refOf(paper);
+  // Once the organiser has notified reviewers, newcomers are told at once.
+  const notifyNow = paper.conference.reviewersNotifiedAt !== null;
   const notices: Notice[] = [];
 
   for (const reviewerId of chosen) {
@@ -138,8 +188,8 @@ export async function fillReviewerPlaces(
         submissionId: paper.id,
         reviewerId,
         assignedById: actor.id,
-        isTiebreaker: options.tiebreaker ?? false,
         dueAt,
+        notifiedAt: notifyNow ? now : null,
       },
       select: { id: true },
     });
@@ -150,19 +200,16 @@ export async function fillReviewerPlaces(
         entityId: paper.id,
         actorId: actor.id,
         actorRole: actor.role === "SYSTEM" ? null : actor.role,
-        metadata: {
-          assignmentId: assignment.id,
-          reviewerId,
-          automatic: true,
-          tiebreaker: options.tiebreaker ?? false,
-        },
+        metadata: { assignmentId: assignment.id, reviewerId, automatic: true },
       },
     });
-    notices.push({
-      userId: reviewerId,
-      submissionId: paper.id,
-      message: toReviewer.assignmentReceived(ref, formatDate(dueAt)),
-    });
+    if (notifyNow) {
+      notices.push({
+        userId: reviewerId,
+        submissionId: paper.id,
+        message: toReviewer.assignmentReceived(ref, formatDate(dueAt)),
+      });
+    }
   }
 
   const missing = needed - chosen.length;
@@ -183,7 +230,7 @@ export async function fillReviewerPlaces(
 /**
  * Matches reviewers to one paper. A paper still waiting for its first
  * reviewers moves to "under review" in the same transaction; if nobody at all
- * could be found it stays where it is, still editable by its submitter.
+ * could be found it stays where it is.
  */
 export async function assignReviewers(submissionId: string, actor: Actor): Promise<FillResult> {
   let result: FillResult = { assigned: [], missing: 0 };
@@ -216,7 +263,9 @@ export type MatchingSummary = { papers: number; assigned: number; stillShort: nu
 
 /**
  * Matches every paper in a conference that is waiting for reviewers or short
- * of them. Run by an organiser, or by the daily job once the call closes.
+ * of them. Run by the daily job once the call closes, or by an organiser.
+ * Reviewers are not emailed here; the organisers are told matching is done
+ * and can then notify them.
  */
 export async function runMatching(conferenceId: string, actor: Actor): Promise<MatchingSummary> {
   const papers = await db.submission.findMany({
@@ -232,18 +281,108 @@ export async function runMatching(conferenceId: string, actor: Actor): Promise<M
     if (result.missing > 0) summary.stillShort += 1;
   }
 
-  await db.conference.update({ where: { id: conferenceId }, data: { matchedAt: new Date() } });
-  await db.activityLog.create({
-    data: {
-      action: "conference.matching_run",
-      entityType: "Conference",
-      entityId: conferenceId,
-      actorId: actor.id,
-      actorRole: actor.role === "SYSTEM" ? null : actor.role,
-      metadata: summary,
-    },
+  await db.$transaction(async (tx) => {
+    const conference = await tx.conference.update({
+      where: { id: conferenceId },
+      data: { matchedAt: new Date() },
+      select: { name: true, reviewersNotifiedAt: true },
+    });
+    await tx.activityLog.create({
+      data: {
+        action: "conference.matching_run",
+        entityType: "Conference",
+        entityId: conferenceId,
+        actorId: actor.id,
+        actorRole: actor.role === "SYSTEM" ? null : actor.role,
+        metadata: summary,
+      },
+    });
+    // Tell the organisers, unless an organiser ran it themselves just now.
+    if (summary.assigned > 0 && actor.id === null) {
+      const message = toOrganiser.reviewersMatched({
+        conferenceId,
+        conferenceName: conference.name,
+        papers: summary.papers,
+        alreadyNotified: conference.reviewersNotifiedAt !== null,
+      });
+      await queueNotices(
+        tx,
+        (await findOrganiserIds(tx, conferenceId)).map((userId) => ({ userId, message })),
+      );
+    }
   });
+  kickEmailDispatch();
   return summary;
+}
+
+/**
+ * Emails every reviewer who has papers waiting in this conference, once each,
+ * with how many and when they are due. Pressing it again sends a reminder to
+ * those who still have reviews open.
+ */
+export async function notifyReviewers(
+  conferenceId: string,
+  actor: Actor,
+): Promise<{ reviewers: number; papers: number }> {
+  const result = await db.$transaction(async (tx) => {
+    const conference = await tx.conference.findUniqueOrThrow({
+      where: { id: conferenceId },
+      select: { name: true, reviewersNotifiedAt: true },
+    });
+    const open = await tx.assignment.findMany({
+      where: {
+        status: { in: ["PENDING", "ACCEPTED"] },
+        submission: { conferenceId, status: "UNDER_REVIEW" },
+      },
+      select: { id: true, reviewerId: true, dueAt: true },
+    });
+
+    const byReviewer = new Map<string, { count: number; dueAt: Date }>();
+    for (const assignment of open) {
+      const entry = byReviewer.get(assignment.reviewerId);
+      byReviewer.set(assignment.reviewerId, {
+        count: (entry?.count ?? 0) + 1,
+        dueAt: entry && entry.dueAt < assignment.dueAt ? entry.dueAt : assignment.dueAt,
+      });
+    }
+
+    const reminder = conference.reviewersNotifiedAt !== null;
+    await queueNotices(
+      tx,
+      [...byReviewer.entries()].map(([userId, { count, dueAt }]) => ({
+        userId,
+        message: toReviewer.papersWaiting({
+          conferenceName: conference.name,
+          count,
+          dueOn: formatDate(dueAt),
+          reminder,
+        }),
+      })),
+    );
+
+    const now = new Date();
+    await tx.assignment.updateMany({
+      where: { id: { in: open.map((assignment) => assignment.id) }, notifiedAt: null },
+      data: { notifiedAt: now },
+    });
+    await tx.conference.update({
+      where: { id: conferenceId },
+      data: { reviewersNotifiedAt: now },
+    });
+    await tx.activityLog.create({
+      data: {
+        action: reminder ? "conference.reviewers_reminded" : "conference.reviewers_notified",
+        entityType: "Conference",
+        entityId: conferenceId,
+        actorId: actor.id,
+        actorRole: actor.role === "SYSTEM" ? null : actor.role,
+        metadata: { reviewers: byReviewer.size, papers: open.length },
+      },
+    });
+    return { reviewers: byReviewer.size, papers: open.length };
+  });
+  kickEmailDispatch();
+  return result;
 }
 
 /**
@@ -251,62 +390,42 @@ export async function runMatching(conferenceId: string, actor: Actor): Promise<M
  * a reviewer declining or being removed. Called inside that change's
  * transaction.
  *
- *   - Someone still has it to review: nothing yet.
- *   - The finished reviews disagree and no tie-breaker has been asked: one
- *     more reviewer is added.
- *   - Otherwise, if there is at least one finished review, the reviews are
- *     complete and the organisers are told it is ready for a decision.
+ *   - Someone still has it to review, or it is short of reviewers: wait.
+ *   - Otherwise the reviews are complete, and the organisers are told it is
+ *     ready for a decision.
+ *
+ * Returns whether the reviews are now complete.
  */
 export async function settleReviews(
   tx: Prisma.TransactionClient,
   submissionId: string,
   actor: Actor,
-): Promise<void> {
+): Promise<boolean> {
   const paper = await tx.submission.findUniqueOrThrow({
     where: { id: submissionId },
     select: {
       status: true,
       conference: { select: { reviewersPerPaper: true } },
       assignments: {
-        select: {
-          status: true,
-          isTiebreaker: true,
-          review: { select: { score: true, recommend: true, status: true } },
-        },
+        select: { status: true, review: { select: { status: true } } },
       },
     },
   });
-  if (paper.status !== "UNDER_REVIEW") return;
+  if (paper.status !== "UNDER_REVIEW") return false;
 
   const open = paper.assignments.filter(
     (assignment) => assignment.status === "PENDING" || assignment.status === "ACCEPTED",
   );
-  if (open.length > 0) return;
+  if (open.length > 0) return false;
 
-  const finished = paper.assignments
-    .filter((assignment) => assignment.status === "COMPLETED")
-    .map((assignment) => assignment.review)
-    .filter((review) => review?.status === "SUBMITTED")
-    .map((review) => ({ score: review!.score ?? 0, recommend: review!.recommend ?? false }));
-  if (finished.length === 0) return;
-
-  const regular = paper.assignments.filter(
-    (assignment) => assignment.status === "COMPLETED" && !assignment.isTiebreaker,
+  const finished = paper.assignments.filter(
+    (assignment) => assignment.status === "COMPLETED" && assignment.review?.status === "SUBMITTED",
   ).length;
   // Short of reviewers because someone declined and nobody could replace
   // them: wait for the organiser to assign one, rather than deciding on less.
-  if (regular < paper.conference.reviewersPerPaper) return;
-
-  const hadTiebreaker = paper.assignments.some(
-    (assignment) =>
-      assignment.isTiebreaker && (LIVE_ASSIGNMENT as readonly string[]).includes(assignment.status),
-  );
-  if (!hadTiebreaker && needsTiebreaker(finished)) {
-    // The system adds the tie-breaker, whoever submitted the last review.
-    const added = await fillReviewerPlaces(tx, submissionId, SYSTEM_ACTOR, { tiebreaker: true });
-    if (added.assigned.length > 0) return;
-  }
+  if (finished === 0 || finished < paper.conference.reviewersPerPaper) return false;
 
   const moved = await transition({ submissionId, event: "complete_reviews", actor, tx });
   if (!moved.ok) throw new RollBack(moved.reason);
+  return true;
 }

@@ -120,9 +120,9 @@ export async function reactivateUser(admin: SessionUser, userId: string): Promis
 
 /** Headline numbers for the administrator's home page. */
 export async function findPlatformCounts() {
-  const [reviewers, submitters] = await Promise.all([
-    db.user.count({ where: { role: "REVIEWER", status: "ACTIVE" } }),
-    db.user.count({ where: { role: "USER", status: "ACTIVE" } }),
+  const [organisers, participants] = await Promise.all([
+    db.user.count({ where: { role: "ORGANISER", status: "ACTIVE" } }),
+    db.user.count({ where: { participating: { some: {} }, status: "ACTIVE" } }),
   ]);
-  return { reviewers, submitters };
+  return { organisers, participants };
 }

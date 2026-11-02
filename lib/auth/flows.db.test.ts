@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendEmail = vi.hoisted(() =>
@@ -54,12 +55,38 @@ function tokenFromLastEmail(): string {
   return token;
 }
 
+/**
+ * Participants sign up only through a conference's private link, so the
+ * registration tests share one open conference to sign up through.
+ */
+let link: Promise<{ id: string; token: string }> | undefined;
+function joinLink() {
+  const day = 86_400_000;
+  link ??= db.conference
+    .create({
+      data: {
+        name: "Registration test conference",
+        slug: `registration-test-${randomUUID()}`,
+        status: "ACTIVE",
+        joinToken: randomUUID(),
+        submissionsOpenAt: new Date(Date.now() - day),
+        submissionsCloseAt: new Date(Date.now() + day),
+        reviewDeadline: new Date(Date.now() + 10 * day),
+      },
+      select: { id: true, joinToken: true },
+    })
+    .then(({ id, joinToken }) => ({ id, token: joinToken! }));
+  return link;
+}
+
 beforeEach(() => {
   sendEmail.mockClear();
 });
 
 afterAll(async () => {
-  if (dbAvailable) await cleanUpTestUsers();
+  if (!dbAvailable) return;
+  await cleanUpTestUsers();
+  if (link) await db.conference.delete({ where: { id: (await link).id } });
 });
 
 describe.skipIf(!dbAvailable)("authenticate", () => {
@@ -136,7 +163,8 @@ describe.skipIf(!dbAvailable)("authenticate", () => {
 describe.skipIf(!dbAvailable)("registration", () => {
   async function register(email = testEmail("new"), password = PASSWORD) {
     await startRegistration({
-      accountType: "submitter",
+      accountType: "participant",
+      joinToken: (await joinLink()).token,
       institution: "Test University",
       name: "  New Person ",
       email,
@@ -157,9 +185,10 @@ describe.skipIf(!dbAvailable)("registration", () => {
     expect(await findPendingRegistration(tokenFromLastEmail())).toMatchObject({ email });
   });
 
-  it("creates a submitter, and a smuggled role is ignored", async () => {
+  it("creates a participant, and a smuggled role is ignored", async () => {
     const input = {
-      accountType: "submitter" as const,
+      accountType: "participant" as const,
+      joinToken: (await joinLink()).token,
       institution: "Test University",
       name: "Sneaky",
       email: testEmail(),
@@ -171,6 +200,48 @@ describe.skipIf(!dbAvailable)("registration", () => {
 
     const stored = await db.user.findUniqueOrThrow({ where: { email: input.email } });
     expect(stored.role).toBe("USER");
+  });
+
+  it("creates an organiser from the home page", async () => {
+    const email = testEmail("organiser");
+    await startRegistration({
+      accountType: "organiser",
+      institution: "Events Ltd",
+      name: "Olu Organiser",
+      email,
+      password: PASSWORD,
+    });
+    expect((await db.user.findUniqueOrThrow({ where: { email } })).role).toBe("ORGANISER");
+  });
+
+  it("joins the conference whose private link was used to sign up", async () => {
+    const email = testEmail("joiner");
+    await startRegistration({
+      accountType: "participant",
+      joinToken: (await joinLink()).token,
+      institution: "Test University",
+      name: "Jo Joiner",
+      email,
+      password: PASSWORD,
+    });
+    const stored = await db.user.findUniqueOrThrow({ where: { email } });
+    const { id: conferenceId } = await joinLink();
+    expect(
+      await db.conferenceParticipant.count({ where: { conferenceId, userId: stored.id } }),
+    ).toBe(1);
+  });
+
+  it("creates nothing for a participant without a conference link", async () => {
+    const email = testEmail("nolink");
+    await startRegistration({
+      accountType: "participant",
+      institution: "Test University",
+      name: "No Link",
+      email,
+      password: PASSWORD,
+    });
+    expect(await db.user.count({ where: { email } })).toBe(0);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("activates the account given the link and the password", async () => {
@@ -268,7 +339,8 @@ describe.skipIf(!dbAvailable)("registration", () => {
 
     await expect(
       startRegistration({
-        accountType: "submitter",
+        accountType: "participant",
+        joinToken: (await joinLink()).token,
         institution: "Test University",
         name: "Someone Else",
         email: existing.email.toUpperCase(),
@@ -292,7 +364,8 @@ describe.skipIf(!dbAvailable)("registration", () => {
     const suspended = await createUser({ status: "SUSPENDED" });
 
     await startRegistration({
-      accountType: "submitter",
+      accountType: "participant",
+      joinToken: (await joinLink()).token,
       institution: "Test University",
       name: "Back Again",
       email: suspended.email,
@@ -416,7 +489,8 @@ describe.skipIf(!dbAvailable)("invite management", () => {
     const admin = await createUser({ role: "ADMIN" });
     const email = testEmail("halfway");
     await startRegistration({
-      accountType: "submitter",
+      accountType: "participant",
+      joinToken: (await joinLink()).token,
       institution: "Test University",
       name: "Half Way",
       email,

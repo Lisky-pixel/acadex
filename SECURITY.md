@@ -1,6 +1,6 @@
 # Security
 
-Academic Peer Review holds unpublished papers, reviewers' identities and their
+Acadex holds unpublished papers, reviewers' identities and their
 CVs. Reviewer anonymity is the core promise of the platform, so we treat any
 way of learning who reviewed a paper as a security issue.
 

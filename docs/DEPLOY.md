@@ -1,4 +1,4 @@
-# Putting Academic Peer Review live
+# Putting Acadex live
 
 This takes you from the code on your machine to a working site on the internet.
 Do the steps in order; each one says how to tell it worked.
@@ -93,7 +93,7 @@ production with the placeholder values from `.env.example`.
    | Name                        | Value                                                        |
    | --------------------------- | ------------------------------------------------------------ |
    | `APP_URL`                   | `https://review.yourdomain.com` (https, no slash at the end) |
-   | `APP_NAME`                  | `Academic Peer Review`                                       |
+   | `APP_NAME`                  | `Acadex`                                                     |
    | `DATABASE_URL`              | the **pooled** Neon string from step 1                       |
    | `DIRECT_DATABASE_URL`       | the **direct** Neon string from step 1                       |
    | `SESSION_SECRET`            | the first secret from step 4                                 |
@@ -105,7 +105,7 @@ production with the placeholder values from `.env.example`.
    | `STORAGE_SECRET_ACCESS_KEY` | from step 2                                                  |
    | `STORAGE_FORCE_PATH_STYLE`  | `true`                                                       |
    | `EMAIL_PROVIDER`            | `resend`                                                     |
-   | `EMAIL_FROM`                | `Academic Peer Review <noreply@mail.yourdomain.com>`         |
+   | `EMAIL_FROM`                | `Acadex <noreply@mail.yourdomain.com>`                       |
    | `RESEND_API_KEY`            | from step 3                                                  |
    | `CRON_SECRET`               | the second secret from step 4                                |
 
@@ -116,7 +116,7 @@ The daily maintenance job (reminders, email retries, clean-up) is already
 configured in `vercel.json` and needs nothing from you beyond `CRON_SECRET`.
 You can see its runs under **Settings → Cron Jobs**.
 
-_Worked if:_ your domain shows the Academic Peer Review landing page over https.
+_Worked if:_ your domain shows the Acadex landing page over https.
 
 ## 6. Reference data and your administrator account
 
@@ -134,7 +134,7 @@ pnpm db:seed:reference
 pnpm admin:create --email you@example.com --name "Your Name"
 ```
 
-The first command adds the list of disciplines reviewers and papers are
+The first command adds the list of disciplines papers are filed under and
 matched by. It creates no accounts. **Never run plain `pnpm db:seed` against production**:
 it creates accounts whose password is published in the code. (It refuses to,
 but do not rely on that.)
@@ -145,7 +145,7 @@ administrator. The link works once and expires in three days.
 Close that terminal afterwards so the production database string is not left in
 your shell.
 
-_Worked if:_ you can sign in at your domain and see the Submissions page.
+_Worked if:_ you can sign in at your domain and see the administrator's home page.
 
 ## 6a. Payment instructions
 
@@ -167,49 +167,57 @@ export DEMO_PASSWORD="choose-a-long-password"
 pnpm db:seed:demo
 ```
 
-It creates two conferences, eight papers, an organiser, eight reviewers and
-three submitters. Their addresses end in `@demo.invalid` (for example
-`organiser@demo.invalid`, `reviewer3@demo.invalid`, `user1@demo.invalid`),
-which can never receive mail, so the demo never emails anyone. Sign in as each
-to show their side. Every account uses the `DEMO_PASSWORD` you chose.
+It creates an organiser, eight participants and three conferences: one under
+review with papers at every stage, one still taking papers, and one request
+waiting for your approval. Their addresses end in `@demo.invalid` (for
+example `organiser@demo.invalid`, `participant3@demo.invalid`), which can
+never receive mail, so the demo never emails anyone. Sign in as each to show
+their side. Every account uses the `DEMO_PASSWORD` you chose.
 
 ## 7. Check it end to end
 
 Do the whole journey once on the live site before telling anyone about it.
+You need three email addresses you can read besides the administrator's.
 
-1. As the administrator, create a conference under **Conferences → New
-   conference** with the call open today, and invite yourself as its organiser
-   using a second email address. **The invitation must actually arrive** —
-   check spam too. Accept it.
-2. In a private window, sign up as a reviewer with a third address, choosing a
-   discipline. Confirm the verification email arrives, then sign in.
-3. In another private window, sign up as a submitter with a fourth address and
-   submit a paper in that discipline, attaching a PDF. The upload is the test
-   of step 2's CORS policy.
-4. As the organiser, open the conference and press **Match reviewers now**.
-   The reviewer should get an email.
-5. As the reviewer, accept, score the paper, and send the review.
-6. As the organiser, accept the paper. The submitter should get an email and
-   see the review, with the reviewer shown only as "Reviewer 1".
-7. As the organiser, download **Reviews (Excel)** and open it in Excel.
+1. In a private window, choose **Organise a conference** on the home page and
+   sign up with a second address. **The confirmation email must actually
+   arrive** — check spam too. Confirm it and sign in.
+2. Request a conference with the call open today and closing tomorrow, one
+   reviewer per paper. The invoice email should arrive straight away.
+3. As the administrator, open the request, mark the invoice paid and approve
+   it. The organiser should get the receipt and an approval email containing
+   the conference's private signup link.
+4. In two more private windows, open that link and sign up with the third and
+   fourth addresses. Confirm both, then submit a paper from each, attaching a
+   PDF. The upload is the test of step 2's CORS policy.
+5. As the organiser, open the conference, press **Match reviewers now**, then
+   **Notify reviewers**. Each participant should get an email: they review
+   each other's paper.
+6. As one participant, write feedback, choose a score, justify it and send the
+   review. The organiser should get an email saying a review is in.
+7. As the organiser, accept that paper. Its author should get an email and see
+   the review, with the reviewer shown only as "Reviewer 1".
+8. As the organiser, download **Reviews (Excel)** and open it in Excel.
 
-If step 1 or 2 fails, the problem is Resend (domain not verified, or
-`EMAIL_FROM` not on that domain). If step 3 fails, it is the CORS policy.
+If step 1 fails, the problem is Resend (domain not verified, or `EMAIL_FROM`
+not on that domain); the administrator's **Email** page shows the provider's
+error. If step 4 fails at the upload, it is the CORS policy.
 
 ## Afterwards
 
 - **Deploying changes:** push to GitHub; Vercel builds and applies migrations.
-- **Adding people:** submitters and reviewers sign up themselves; organisers
-  can also invite reviewers. Organisers and administrators are invited from
-  **Invitations**, or from a conference's settings page.
-- **Someone leaves:** suspend them under **People**. Reassign any reviews they
-  hold first.
+- **Adding people:** organisers sign up from the home page (their
+  conferences wait for your approval). Participants join only through a
+  conference's private signup link. Administrators, and organisers if you
+  prefer, are invited from **Invitations**.
+- **Someone leaves:** suspend them under **People**. Ask the organiser to
+  reassign any reviews they hold first.
 - **Failed email:** rows in the `EmailLog` table with status `FAILED` show what
   the provider said. They are retried by the daily job, up to five times.
 - **Reminders run once a day.** That is the limit on Vercel's free plan; a paid
   plan lets you change the schedule in `vercel.json`.
 - **Write a privacy notice.** You are holding people's unpublished papers and
-  reviewers' CVs. Say what you store, who can see it, and how to have it deleted, and link
+  their reviews. Say what you store, who can see it, and how to have it deleted, and link
   it from the site before inviting the public.
 
 ## If something goes wrong

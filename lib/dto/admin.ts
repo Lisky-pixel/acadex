@@ -34,7 +34,7 @@ export function toAdminUserDTO(record: AdminUserRecord): AdminUserDTO {
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
-  USER: "Submitter",
+  USER: "Participant",
   REVIEWER: "Reviewer",
   ORGANISER: "Organiser",
   ADMIN: "Administrator",
@@ -74,6 +74,9 @@ const ACTION_LABEL: Record<string, string> = {
   "conference.requested": "Conference requested",
   "conference.approved": "Conference approved",
   "conference.declined": "Conference request declined",
+  "conference.link_replaced": "Signup link replaced",
+  "conference.reviewers_notified": "Reviewers emailed",
+  "conference.reviewers_reminded": "Reviewers reminded",
   "billing.instructions_updated": "Payment instructions changed",
   "auth.login": "Signed in",
   "auth.registered": "Account confirmed",

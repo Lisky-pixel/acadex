@@ -16,7 +16,7 @@ export async function GET(
   const session = await getCurrentSession();
   if (
     !session ||
-    session.user.role !== "REVIEWER" ||
+    (session.user.role !== "USER" && session.user.role !== "REVIEWER") ||
     !isUuid(id) ||
     (file !== "paper" && file !== "annotated")
   ) {

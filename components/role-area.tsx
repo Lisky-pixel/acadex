@@ -13,7 +13,7 @@ import { getOwnAvatarUrl } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 const ROLE_LABEL = {
-  USER: "Submitter",
+  USER: "Participant",
   REVIEWER: "Reviewer",
   ORGANISER: "Organiser",
   ADMIN: "Administrator",
@@ -124,7 +124,7 @@ export async function RoleArea({
               <p className="text-muted-foreground leading-relaxed text-pretty">{description}</p>
             )}
           </div>
-          {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+          {actions && <div className="flex max-w-full shrink-0 flex-wrap gap-2">{actions}</div>}
         </div>
         <div className="mt-10 space-y-10">{children}</div>
       </main>

@@ -12,6 +12,7 @@ import {
   resendVerification,
   startRegistration,
 } from "@/lib/auth/registration";
+import { getCurrentSession } from "@/lib/auth/guards";
 import { getRequestMetadata, signIn, signOut } from "@/lib/auth/request";
 import { HOME_PATH, LOGIN_PATH, safeRedirectPath } from "@/lib/auth/routes";
 import {
@@ -19,10 +20,10 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  reviewerProfileSchema,
   setPasswordSchema,
   verifyEmailSchema,
 } from "@/lib/auth/schemas";
+import { findConferenceByToken, joinByToken } from "@/lib/participants";
 import { rateLimitKey, rateLimiter } from "@/lib/rate-limit";
 
 /**
@@ -92,39 +93,33 @@ export async function loginAction(_state: FormState, formData: FormData): Promis
   redirect(safeRedirectPath(text(formData, "next"), HOME_PATH[result.user.role]));
 }
 
+/**
+ * Signup. From the public page it creates an organiser; with a conference's
+ * private link token it creates a participant of that conference.
+ */
 export async function registerAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const joinToken = text(formData, "joinToken");
   const values = {
-    accountType: text(formData, "accountType"),
     name: text(formData, "name"),
     email: text(formData, "email"),
     institution: text(formData, "institution"),
-    academicRank: text(formData, "academicRank"),
-    yearsExperience: text(formData, "yearsExperience"),
-    expertise: text(formData, "expertise"),
-    disciplineIds: formData.getAll("disciplineIds").map(String).join(","),
   };
   const parsed = registerSchema.safeParse({
     ...values,
+    accountType: joinToken ? "participant" : "organiser",
     password: text(formData, "password"),
     confirmPassword: text(formData, "confirmPassword"),
   });
-  const reviewer =
-    values.accountType === "reviewer"
-      ? reviewerProfileSchema.safeParse({
-          academicRank: values.academicRank,
-          yearsExperience: values.yearsExperience,
-          expertise: values.expertise,
-          disciplineIds: formData.getAll("disciplineIds").map(String),
-        })
-      : null;
-  if (!parsed.success || (reviewer && !reviewer.success)) {
-    return {
-      fieldErrors: {
-        ...(parsed.success ? {} : fieldErrors(parsed.error)),
-        ...(reviewer && !reviewer.success ? fieldErrors(reviewer.error) : {}),
-      },
-      values,
-    };
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
+
+  if (joinToken) {
+    const conference = await findConferenceByToken(joinToken);
+    if (!conference || !conference.open) {
+      return {
+        values,
+        error: "This signup link is no longer open. Ask the organisers for a new one.",
+      };
+    }
   }
 
   const metadata = await getRequestMetadata();
@@ -137,7 +132,7 @@ export async function registerAction(_state: FormState, formData: FormData): Pro
   // Everything that depends on whether the address is already registered
   // happens after the response has been sent, so neither what this returns nor
   // how long it takes can reveal it. The answer arrives by email instead.
-  const input = { ...parsed.data, reviewer: reviewer?.success ? reviewer.data : undefined };
+  const input = { ...parsed.data, joinToken: joinToken || undefined };
   after(() =>
     startRegistration(input).catch((error) => {
       console.error("Registration failed", error);
@@ -145,6 +140,19 @@ export async function registerAction(_state: FormState, formData: FormData): Pro
   );
 
   return { success: true, values: { email: input.email } };
+}
+
+/** A signed-in person joins a conference through its private link. */
+export async function joinConferenceAction(formData: FormData): Promise<void> {
+  const session = await getCurrentSession();
+  const token = text(formData, "joinToken");
+  if (!session) redirect(`${LOGIN_PATH}?next=${encodeURIComponent(`/join/${token}`)}`);
+  if (session.user.role !== "USER" && session.user.role !== "REVIEWER") {
+    redirect(HOME_PATH[session.user.role]);
+  }
+  const result = await joinByToken(session.user.id, token);
+  if (!result.ok) redirect(`/join/${token}`);
+  redirect("/dashboard?joined=1");
 }
 
 export async function verifyEmailAction(_state: FormState, formData: FormData): Promise<FormState> {

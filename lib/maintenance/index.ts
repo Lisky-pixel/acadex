@@ -40,8 +40,10 @@ export function remindersDue(dueAt: Date, now: Date): number {
 }
 
 /** A review still in the reviewer's hands, on a paper still under review. */
+/** Reminders go only to reviewers who have been told about the paper. */
 const OPEN_ASSIGNMENT = {
   status: { in: ["PENDING", "ACCEPTED"] },
+  notifiedAt: { not: null },
   submission: { status: "UNDER_REVIEW" },
 } satisfies Prisma.AssignmentWhereInput;
 

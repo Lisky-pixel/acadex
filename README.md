@@ -1,14 +1,18 @@
-# Academic Peer Review
+# Acadex
+
+_Academic Peer Review_
 
 [![CI](https://github.com/Lisky-pixel/Academic-Peer-Review/actions/workflows/ci.yml/badge.svg)](https://github.com/Lisky-pixel/Academic-Peer-Review/actions/workflows/ci.yml)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma_7-336791?logo=postgresql&logoColor=white)
 
-Peer review for academic conferences. Organisers open a call for papers,
-authors submit, papers are matched automatically to reviewers in the right
-discipline, reviewers score and comment, and organisers decide, with every
-author hearing back.
+Peer review for academic conferences. An organiser requests a conference and
+pays its invoice; once it is approved they share a private signup link. The
+people who join through it submit papers, and when the call closes each paper
+is given to two of the other participants to review, never to its own author.
+Reviewers give feedback, a score of 3, 2 or 1 and a justification; the
+organiser decides, and every author reads their reviews anonymously.
 
 ![The organiser's view of a paper, with three reviews and the decision panel](docs/screenshots/organiser-decision.png)
 
@@ -16,34 +20,37 @@ author hearing back.
 
 **For organisers**
 
-- A dashboard per conference: papers by stage, filters and search, reviewer
-  progress, reports by topic, discipline and type, and the acceptance rate.
-- Automatic reviewer matching when the call closes, or on demand.
-- Reviews side by side with scores and recommendations; accept or reject with
-  a message to the authors.
-- Excel exports of every paper and every review.
+- Sign up from the home page and request a conference with its dates and the
+  papers expected. An invoice for the matching package is emailed at once;
+  an administrator marks it paid and approves the conference.
+- A private signup link per conference, to copy and share, and to replace if
+  it leaks. Only people who join through it can submit.
+- A dashboard per conference that updates live: papers by stage, participants,
+  review progress, and reports by topic, discipline and type.
+- Matching when the call closes, or on demand. A **Notify reviewers** button
+  emails everyone with reviews waiting; pressing it again sends a reminder.
+- An email as each review comes in. Reviews side by side, with scores,
+  feedback and justifications; accept or reject with a message to the authors.
+- Every paper and every review as an Excel workbook or a CSV file.
 
-**For authors**
+**For participants**
 
-- Submit to any open call: title, authors, institution, topic, discipline,
-  paper type, abstract and the full paper (PDF or Word).
-- Edit until reviewers have the paper; follow its progress.
-- Read every review and download marked-up copies once a decision is made.
-
-**For reviewers**
-
-- Sign up with disciplines, rank and experience; add a CV.
-- Papers arrive by email, matched to their field and never from their own
-  institution. Decline, or declare a conflict of interest, and the paper goes
-  to someone else at once.
-- Score from 1 to 5, recommend or not, comment, and return a marked-up copy.
-- Reminders 7, 3 and 1 days before a review is due.
+- Join through the organiser's link, then submit: title, authors, institution,
+  topic, discipline, paper type, abstract and the full paper (PDF or Word).
+- Edit until review starts; follow the paper's progress.
+- Review other participants' papers: feedback for the authors, a score
+  (3 = fully accept, 2 = partially accept, 1 = reject), a brief justification,
+  and optionally a marked-up copy. Decline, or declare a conflict of interest,
+  and the paper goes to someone else at once.
+- Read every review of their own paper once the organiser has decided.
 
 **Throughout**
 
+- Matching keeps workloads even, prefers reviewers in the paper's discipline
+  and from other institutions, and never gives anyone their own paper.
 - Reviewers are anonymous to authors in the interface, in emails and inside
   downloaded files; conferences can also hide authors from reviewers.
-- When reviewers disagree, a tie-breaker reviewer is added automatically.
+- A contact page for enquiries, and help for every role.
 - Light and dark themes, built for phones as well as laptops, and checked for
   accessibility (WCAG 2.1 AA) on every page.
 
@@ -61,13 +68,15 @@ author hearing back.
 ## How it works
 
 ```
-Author submits ──▶ call closes ──▶ matched to reviewers by discipline
-                                            │
-                       reviewers score 1–5, recommend, comment
-                                            │
-                     disagree? ──▶ a tie-breaker reviewer is added
-                                            │
-Author reads every review ◀── organiser accepts or rejects
+Organiser requests a conference ──▶ invoice paid ──▶ administrator approves
+                                                             │
+          participants join through the private link and submit papers
+                                                             │
+     call closes ──▶ each paper goes to two other participants (never its author)
+                                                             │
+     organiser presses "Notify reviewers" ──▶ feedback, score 3/2/1, justification
+                                                             │
+Author reads every review ◀── organiser accepts or rejects ◀── email per review
 ```
 
 To put it on the internet, follow [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -110,15 +119,16 @@ No email leaves your machine in development; Mailpit catches all of it.
 
 Seeded accounts, all with the password `Password123!`, at `@apr.local`:
 
-| Role          | Email                                               |
-| ------------- | --------------------------------------------------- |
-| Administrator | `admin@apr.local`                                   |
-| Organiser     | `organiser@apr.local`                               |
-| Reviewer      | `reviewer1@` … `reviewer8@` (different disciplines) |
-| Submitter     | `user1@`, `user2@`, `user3@`                        |
+| Role          | Email                                      |
+| ------------- | ------------------------------------------ |
+| Administrator | `admin@apr.local`                          |
+| Organiser     | `organiser@apr.local`                      |
+| Participant   | `participant1@` … `participant8@apr.local` |
 
-The seed also creates two demo conferences with papers at every stage: under
-review, waiting for a tie-breaker, ready for a decision, accepted and rejected.
+The seed creates a conference under review (participants 1–6) with papers at
+every stage — being reviewed, ready for a decision, accepted and rejected — a
+conference still taking papers (participants 6–8), and a request waiting for
+the administrator, with its invoice unpaid.
 
 **Restart `pnpm dev` after any database migration.** The running server caches
 the database client and will fail on new columns until restarted.
@@ -151,18 +161,21 @@ The first run of the browser tests needs `pnpm exec playwright install chromium`
 
 ```
 app/                 pages, route handlers and server actions, by role
-  (auth)/            sign in, sign up (submitter or reviewer), reset, invite, verify
-  (user)/            a submitter's papers
-  (reviewer)/        a reviewer's queue and review page
-  (organiser)/       conferences, papers, reviewers, reports, export
-  (admin)/           conferences, organisers, payments, people, activity
-  (account)/         profile, reviewer details and CV, shared by every role
-  help/              questions and the contact form
+  (auth)/            sign in, organiser sign-up, joining by link, reset, invite, verify
+  (user)/            a participant's papers
+  (reviewer)/        a participant's reviews
+  (organiser)/       conference requests, papers, participants, reports, export, invoices
+  (admin)/           approvals, billing, conferences, people, email, activity
+  (account)/         profile, shared by every role
+  contact/           the enquiry form
+  help/              questions and answers
   api/cron/          the daily job
 lib/
   auth/              sessions, passwords, guards, invites, registration
   workflow/          the paper state machine
-  matching/          choosing reviewers, tie-breakers
+  participants/      private links and who has joined
+  matching/          choosing reviewers among participants, notifying them
+  billing/           packages, invoices, payments, approval
   submissions/ reviews/ conferences/    one folder per side
   dto/               what each audience is allowed to see
   files/             upload validation and metadata scrubbing
@@ -182,16 +195,16 @@ transaction it checks the move is legal for that person, updates the status,
 writes the activity log, and queues notifications. The table of legal moves is
 [lib/workflow/transitions.ts](lib/workflow/transitions.ts).
 
-| From                              | Event            | To                    | Who                               |
-| --------------------------------- | ---------------- | --------------------- | --------------------------------- |
-| `DRAFT`                           | submit           | `SUBMITTED`           | submitter                         |
-| `SUBMITTED`                       | start review     | `UNDER_REVIEW`        | system or organiser, on matching  |
-| `UNDER_REVIEW`                    | complete reviews | `REVIEWS_COMPLETE`    | the last reviewer, or system      |
-| `REVIEWS_COMPLETE`                | reopen reviews   | `UNDER_REVIEW`        | organiser adds a reviewer         |
-| `UNDER_REVIEW`/`REVIEWS_COMPLETE` | accept / reject  | `ACCEPTED`/`REJECTED` | organiser                         |
-| `DRAFT`/`SUBMITTED`               | withdraw         | `WITHDRAWN`           | submitter (organiser at any time) |
+| From                              | Event            | To                    | Who                              |
+| --------------------------------- | ---------------- | --------------------- | -------------------------------- |
+| `DRAFT`                           | submit           | `SUBMITTED`           | author                           |
+| `SUBMITTED`                       | start review     | `UNDER_REVIEW`        | system or organiser, on matching |
+| `UNDER_REVIEW`                    | complete reviews | `REVIEWS_COMPLETE`    | the last reviewer, or system     |
+| `REVIEWS_COMPLETE`                | reopen reviews   | `UNDER_REVIEW`        | organiser adds a reviewer        |
+| `UNDER_REVIEW`/`REVIEWS_COMPLETE` | accept / reject  | `ACCEPTED`/`REJECTED` | organiser                        |
+| `DRAFT`/`SUBMITTED`               | withdraw         | `WITHDRAWN`           | author (organiser at any time)   |
 
-Submitters see a simpler stage ([lib/submissions/stage.ts](lib/submissions/stage.ts)):
+Authors see a simpler stage ([lib/submissions/stage.ts](lib/submissions/stage.ts)):
 "reviews complete" still reads as "under review" until the decision.
 
 ### Anonymity
@@ -199,15 +212,15 @@ Submitters see a simpler stage ([lib/submissions/stage.ts](lib/submissions/stage
 Three independent layers, so that one failing does not leak an identity.
 
 1. **What each audience can be given** is fixed by types in `lib/dto/`. The
-   submitter-facing shapes have no field that could hold a reviewer's name;
-   reviews are labelled "Reviewer 1, 2, 3".
+   author-facing shapes have no field that could hold a reviewer's name;
+   reviews are labelled "Reviewer 1, 2".
 2. **File bytes.** [lib/files/scrub.ts](lib/files/scrub.ts) removes names from
    Word and PDF metadata: document properties, the author of every tracked
    change, comment and annotation. Papers are scrubbed on upload, marked-up
    copies before anyone sees them.
 3. **Messages.** All notification wording is in
    [lib/notifications/messages.ts](lib/notifications/messages.ts). The functions
-   that write to submitters take only a reference and a title.
+   that write to authors take only a reference and a title.
 
 Whether reviewers see the authors is the conference's double-blind setting,
 resolved only in `toReviewerPaperDTO()`.
@@ -235,8 +248,9 @@ use the real Postgres and MinIO from Docker and skip, with a warning, if those
 are not running. They clean up the accounts they create.
 
 `lib/workflow/flow.db.test.ts` runs a paper through the whole journey against
-the real database: submit, match, a conflict of interest, disagreement, a
-tie-breaker, the decision, and the anonymous reviews. `pnpm test:e2e` checks
+the real database: joining by link, submitting, matching among participants,
+notifying reviewers, a conflict of interest, reviews on the 3-point scale, the
+decision, and the anonymous reviews. `pnpm test:e2e` checks
 accessibility in both themes and the Content Security Policy on every page.
 
 Working notes for whoever, or whatever, picks the code up next are in

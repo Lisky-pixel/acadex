@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/guards";
 import { getRequestMetadata } from "@/lib/auth/request";
-import { createInvite, resendInvite } from "@/lib/auth/invites";
-import { type FormState, inviteSchema, zodFieldErrors } from "@/lib/auth/schemas";
+import { type FormState, zodFieldErrors } from "@/lib/auth/schemas";
 import { requestConference } from "@/lib/billing";
 import { assignManually, decide, removeReviewer } from "@/lib/conferences";
 import { requireOrganiserOf } from "@/lib/conferences/guard";
 import { conferenceSchema } from "@/lib/conferences/schema";
 import { isUuid } from "@/lib/format";
-import { runMatching } from "@/lib/matching";
+import { notifyReviewers, runMatching } from "@/lib/matching";
+import { replaceJoinToken } from "@/lib/participants";
 
 /**
  * Server actions for organisers. Every action about a conference starts with
@@ -109,35 +109,34 @@ export async function decideAction(_state: FormState, formData: FormData): Promi
   return { success: true };
 }
 
-// ── Inviting reviewers ─────────────────────────────────────────────────────
+// ── The private link and the reviewers ─────────────────────────────────────
 
-/** Organisers may invite reviewers, and only reviewers. */
-export async function inviteReviewerAction(
+/** Replaces the conference's signup link; the old one stops working. */
+export async function replaceLinkAction(formData: FormData): Promise<void> {
+  const conferenceId = String(formData.get("conferenceId") ?? "");
+  const user = await requireOrganiserOf(conferenceId);
+  await replaceJoinToken(user, conferenceId);
+  revalidatePath(conferencePath(conferenceId));
+}
+
+/** Emails every reviewer their papers; pressing it again sends a reminder. */
+export async function notifyReviewersAction(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireRole("ORGANISER", "ADMIN");
-
-  const values = {
-    name: String(formData.get("name") ?? ""),
-    email: String(formData.get("email") ?? ""),
-    role: "REVIEWER",
+  const conferenceId = String(formData.get("conferenceId") ?? "");
+  const user = await requireOrganiserOf(conferenceId);
+  const result = await notifyReviewers(conferenceId, user);
+  revalidatePath(conferencePath(conferenceId));
+  return {
+    success: true,
+    values: {
+      message:
+        result.reviewers === 0
+          ? "No reviewer has a review waiting."
+          : `Emailed ${result.reviewers} ${result.reviewers === 1 ? "reviewer" : "reviewers"} about ${result.papers} ${result.papers === 1 ? "review" : "reviews"}.`,
+    },
   };
-  const parsed = inviteSchema.safeParse(values);
-  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values };
-
-  const result = await createInvite({ ...parsed.data, role: "REVIEWER", invitedBy: user });
-  if (!result.ok) {
-    return { values, error: "That email address already has an account on the platform." };
-  }
-  revalidatePath("/organiser/reviewers");
-  return { success: true, values: { email: parsed.data.email } };
-}
-
-export async function resendReviewerInviteAction(formData: FormData): Promise<void> {
-  const user = await requireRole("ORGANISER", "ADMIN");
-  await resendInvite(String(formData.get("userId") ?? ""), user);
-  revalidatePath("/organiser/reviewers");
 }
 
 // ── Requesting a conference ────────────────────────────────────────────────

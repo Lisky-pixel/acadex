@@ -34,7 +34,7 @@ const schema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     // Without a trailing slash, so links are built as `${APP_URL}/path`.
     APP_URL: unquoted.pipe(z.url()).transform((value) => value.replace(/\/+$/, "")),
-    APP_NAME: z.string().min(1).default("Academic Peer Review"),
+    APP_NAME: z.string().min(1).default("Acadex"),
 
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 

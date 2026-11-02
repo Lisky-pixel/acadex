@@ -16,7 +16,7 @@ export default async function NewPaperPage({ searchParams }: PageProps<"/dashboa
   if (typeof conferenceId !== "string" || !isUuid(conferenceId)) notFound();
 
   const [conference, disciplines, me] = await Promise.all([
-    findConferenceForSubmitting(conferenceId),
+    findConferenceForSubmitting(conferenceId, user.id),
     findDisciplines(),
     findOwnInstitution(user.id),
   ]);

@@ -88,6 +88,10 @@ export type ConferenceDetailDTO = ConferenceListDTO & {
   format: SubmissionFormat;
   topics: string[];
   matchedAt: string | null;
+  /** The private signup link path, e.g. "/join/abc…"; null until approved. */
+  joinPath: string | null;
+  reviewersNotifiedAt: string | null;
+  participants: number;
   payments: Array<{
     id: string;
     amountMinor: number;
@@ -114,6 +118,9 @@ export function toConferenceDetailDTO(
     format: record.submissionFormat,
     topics: record.topics,
     matchedAt: record.matchedAt?.toISOString() ?? null,
+    joinPath: record.joinToken ? `/join/${record.joinToken}` : null,
+    reviewersNotifiedAt: record.reviewersNotifiedAt?.toISOString() ?? null,
+    participants: record._count.participants,
     payments: record.payments.map((payment) => ({
       id: payment.id,
       amountMinor: payment.amountMinor,
@@ -171,7 +178,7 @@ export function toPaperRowDTO(record: PaperRowRecord, now: Date = new Date()): P
     reviewers: record.assignments.length,
     reviewsIn: finished.length,
     averageScore: average(finished.map((review) => review?.score ?? 0).filter(Boolean)),
-    recommended: finished.filter((review) => review?.recommend).length,
+    recommended: finished.filter((review) => (review?.score ?? 0) >= 2).length,
     overdue: record.assignments.filter(
       (assignment) =>
         (assignment.status === "PENDING" || assignment.status === "ACCEPTED") &&
@@ -195,7 +202,7 @@ export type PaperAssignmentDTO = {
   reviewer: { id: string; name: string; email: string; institution: string | null };
   review: {
     score: number | null;
-    recommend: boolean | null;
+    justification: string | null;
     comments: string | null;
     submitted: boolean;
     submittedAt: string | null;
@@ -254,7 +261,7 @@ export function toPaperDetailDTO(
       review: review
         ? {
             score: review.score,
-            recommend: review.recommend,
+            justification: review.justification,
             comments: review.comments,
             submitted: review.status === "SUBMITTED",
             submittedAt: review.submittedAt?.toISOString() ?? null,
@@ -288,7 +295,7 @@ export function toPaperDetailDTO(
     file: file ? { id: file.id, filename: file.originalFilename, sizeBytes: file.sizeBytes } : null,
     assignments,
     averageScore: average(finished.map((assignment) => assignment.review?.score ?? 0)),
-    recommended: finished.filter((assignment) => assignment.review?.recommend).length,
+    recommended: finished.filter((assignment) => (assignment.review?.score ?? 0) >= 2).length,
     reviewsIn: finished.length,
   };
 }

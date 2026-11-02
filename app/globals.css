@@ -105,7 +105,7 @@
   --ring: light-dark(#5b6f9c, #7f93bd);
   --mark: light-dark(#2553cc, #8eacff);
   --success: light-dark(#12643a, #6fd3a0);
-  --warning: light-dark(#946200, #e8b84a);
+  --warning: light-dark(#855800, #e8b84a);
   --panel: light-dark(#1b2a4a, #151c29);
   --panel-foreground: light-dark(#ffffff, #e8ecf3);
   /* Glass: translucent surfaces over the app backdrop. */

@@ -95,9 +95,10 @@ export function findOpenConferences(now: Date = new Date()): Promise<OpenConfere
   });
 }
 
-export function findConferenceForSubmitting(conferenceId: string) {
-  return db.conference.findUnique({
-    where: { id: conferenceId },
+/** A conference this person may submit to: one they have joined. */
+export function findConferenceForSubmitting(conferenceId: string, userId: string) {
+  return db.conference.findFirst({
+    where: { id: conferenceId, participants: { some: { userId } } },
     select: OPEN_CONFERENCE_SELECT,
   });
 }
@@ -170,7 +171,7 @@ export function findOwnPaper(authorId: string, paperId: string): Promise<OwnPape
 const OWN_REVIEWS_SELECT = {
   id: true,
   score: true,
-  recommend: true,
+  justification: true,
   comments: true,
   submittedAt: true,
   files: {
@@ -235,7 +236,8 @@ export async function ownPaperDownloadUrl(
 
 // ── Drafting and editing ───────────────────────────────────────────────────
 
-export type DetailsFailure = "conference_closed" | "unknown_discipline" | "unknown_topic";
+export type DetailsFailure =
+  "conference_closed" | "unknown_discipline" | "unknown_topic" | "not_participant";
 
 async function checkDetails(
   conference: { topics: string[] },
@@ -265,6 +267,11 @@ export async function createDraft(
   if (!conference || !isOpenForPapers(conference)) {
     return { ok: false, reason: "conference_closed" };
   }
+  // Only people who joined through the conference's private link.
+  const joined = await db.conferenceParticipant.count({
+    where: { conferenceId, userId: author.id },
+  });
+  if (joined === 0) return { ok: false, reason: "not_participant" };
   const problem = await checkDetails(conference, details, typedTopic);
   if (problem) return { ok: false, reason: problem };
 

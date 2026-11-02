@@ -10,7 +10,7 @@ import {
 } from "@/app/(reviewer)/reviewer/reviews/[id]/actions";
 import { FileUploader } from "@/components/file-uploader";
 import { FormError, FormMessage, TextAreaField } from "@/components/form";
-import { SCORE_LABEL } from "@/components/score";
+import { SCORE_DETAIL, SCORE_LABEL } from "@/components/score";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "@/lib/auth/schemas";
 import { cn } from "@/lib/utils";
@@ -20,13 +20,16 @@ const INITIAL: FormState = {};
 const ACCEPT =
   ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-/** The review itself: a score, a recommendation and comments for the authors. */
+/**
+ * The review itself: feedback for the authors, a score on the 3-point scale,
+ * and a short justification for that score.
+ */
 export function ReviewForm({
   paperId,
   initial,
 }: {
   paperId: string;
-  initial: { score: number | null; recommend: boolean | null; comments: string };
+  initial: { score: number | null; justification: string; comments: string };
 }) {
   const [state, action, pending] = useActionState(saveReviewAction, INITIAL);
   const [score, setScore] = useState<number | null>(initial.score);
@@ -38,14 +41,24 @@ export function ReviewForm({
       {state.success && <FormMessage tone="success">Draft saved.</FormMessage>}
       <input type="hidden" name="paperId" value={paperId} />
 
+      <TextAreaField
+        name="comments"
+        label="Your feedback on the paper"
+        rows={10}
+        state={state}
+        initial={initial.comments}
+        required={false}
+        hint="What works, what does not, and what the authors should change. They will read it once the organisers decide, without knowing it was you."
+      />
+
       <fieldset className="min-w-0 space-y-3">
-        <legend className="mb-1 font-medium">Overall score</legend>
-        <div className="grid grid-cols-5 gap-2">
-          {[1, 2, 3, 4, 5].map((value) => (
+        <legend className="mb-1 font-medium">Your score</legend>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          {[3, 2, 1].map((value) => (
             <label
               key={value}
               className={cn(
-                "border-input bg-card has-[:focus-visible]:ring-ring/30 flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1 py-3 text-center transition-colors has-[:focus-visible]:ring-3",
+                "border-input bg-card has-[:focus-visible]:ring-ring/30 flex cursor-pointer items-center gap-4 rounded-xl border p-3.5 transition-colors has-[:focus-visible]:ring-3",
                 score === value && "border-mark bg-mark/8",
               )}
             >
@@ -57,51 +70,34 @@ export function ReviewForm({
                 onChange={() => setScore(value)}
                 className="sr-only"
               />
-              <span className="font-heading text-2xl leading-none tabular-nums">{value}</span>
-              <span className="text-muted-foreground text-xs">{SCORE_LABEL[value]}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset className="min-w-0 space-y-3">
-        <legend className="mb-1 font-medium">
-          Do you recommend this paper for the conference?
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { value: "yes", label: "Yes, recommend it" },
-            { value: "no", label: "No, do not recommend it" },
-          ].map((option) => (
-            <label
-              key={option.value}
-              className="border-input bg-card has-[:checked]:border-mark has-[:checked]:bg-mark/8 has-[:focus-visible]:ring-ring/30 flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm font-medium transition-colors has-[:focus-visible]:ring-3"
-            >
-              <input
-                type="radio"
-                name="recommend"
-                value={option.value}
-                defaultChecked={
-                  initial.recommend === null
-                    ? false
-                    : (option.value === "yes") === initial.recommend
-                }
-                className="accent-mark size-4"
-              />
-              {option.label}
+              <span
+                aria-hidden
+                className={cn(
+                  "font-heading flex size-10 shrink-0 items-center justify-center rounded-lg text-xl tabular-nums",
+                  score === value ? "bg-primary text-primary-foreground" : "bg-muted",
+                )}
+              >
+                {value}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{SCORE_LABEL[value]}</span>
+                <span className="text-muted-foreground block text-xs leading-snug">
+                  {SCORE_DETAIL[value]}
+                </span>
+              </span>
             </label>
           ))}
         </div>
       </fieldset>
 
       <TextAreaField
-        name="comments"
-        label="Comments and feedback for the authors"
-        rows={12}
+        name="justification"
+        label="Briefly justify your score"
+        rows={4}
         state={state}
-        initial={initial.comments}
+        initial={initial.justification}
         required={false}
-        hint="The authors will read this once the organisers decide. They will not know it was you."
+        hint="Why 3, 2 or 1? A few sentences the organisers can weigh when they decide."
       />
 
       <div className="border-border space-y-4 border-t pt-6">

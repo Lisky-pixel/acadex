@@ -24,13 +24,13 @@ export default async function InvitesPage() {
     <RoleArea
       user={user}
       title="Invitations"
-      description="Organisers and administrators join only by invitation; reviewers can be invited or sign up themselves. Each link works once and lasts three days."
+      description="Administrators join only by invitation; organisers can be invited or sign up from the home page. Each link works once and lasts three days."
       current="/admin/invites"
     >
       <section className="glass rounded-2xl p-6">
         <h2 className="font-heading text-xl font-medium">Invite someone</h2>
         <div className="mt-5">
-          <InviteForm send={sendInviteAction} roles={["REVIEWER", "ORGANISER", "ADMIN"]} />
+          <InviteForm send={sendInviteAction} roles={["ORGANISER", "ADMIN"]} />
         </div>
       </section>
 

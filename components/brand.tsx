@@ -2,8 +2,9 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /**
- * The wordmark. The short stroke under the name is a proofreader's underline
- * in the accent blue; `onPanel` switches it to the blue that reads on ink.
+ * The wordmark: "Acadex", with "Academic Peer Review" beneath it. The short
+ * stroke before the subtitle is a proofreader's underline in the accent blue;
+ * `onPanel` switches it to the blue that reads on ink.
  */
 export function Brand({
   href = "/",
@@ -17,16 +18,21 @@ export function Brand({
   return (
     <Link
       href={href}
-      className={cn(
-        "font-heading inline-flex shrink-0 flex-col text-[15px] leading-none font-semibold tracking-tight whitespace-nowrap min-[400px]:text-base sm:text-xl",
-        className,
-      )}
+      className={cn("inline-flex shrink-0 flex-col leading-none whitespace-nowrap", className)}
     >
-      Academic Peer Review
+      <span className="font-heading text-lg font-semibold tracking-tight sm:text-xl">Acadex</span>
       <span
-        aria-hidden
-        className={cn("mt-1 h-0.5 w-6 rounded-full", onPanel ? "bg-panel-mark" : "bg-mark")}
-      />
+        className={cn(
+          "mt-1 flex items-center gap-1.5 text-[10px] font-medium tracking-[0.12em] uppercase",
+          onPanel ? "text-panel-muted" : "text-muted-foreground",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn("h-0.5 w-3.5 rounded-full", onPanel ? "bg-panel-mark" : "bg-mark")}
+        />
+        Academic Peer Review
+      </span>
     </Link>
   );
 }

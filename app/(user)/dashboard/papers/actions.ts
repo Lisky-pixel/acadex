@@ -31,6 +31,9 @@ const DETAILS_FAILURE: Record<DetailsFailure, FormState> = {
   conference_closed: { error: "This conference is no longer taking papers." },
   unknown_discipline: { fieldErrors: { disciplineId: ["Choose the broad area of research."] } },
   unknown_topic: { fieldErrors: { topic: ["Choose a topic from the list, or Other."] } },
+  not_participant: {
+    error: "Join this conference through its signup link before submitting to it.",
+  },
 };
 
 function detailsFrom(formData: FormData) {

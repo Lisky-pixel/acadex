@@ -1,5 +1,5 @@
 {
-  "name": "academic-peer-review",
+  "name": "acadex",
   "version": "1.0.0",
   "private": true,
   "description": "Peer review for academic conferences: calls for papers, automatic reviewer matching, blind review and decisions.",

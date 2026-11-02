@@ -1,12 +1,10 @@
-import { ChevronRight, CircleCheck, Clock, Inbox, PenLine, UserRoundPen } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, Inbox, PenLine } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RoleArea } from "@/components/role-area";
 import { StatTiles } from "@/components/stat-tiles";
 import { StatusPill } from "@/components/status-pill";
-import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/guards";
-import { hasReviewerProfile } from "@/lib/conferences/pool";
 import { type ReviewerQueueItemDTO, toReviewerQueueItemDTO } from "@/lib/dto/review";
 import { formatDate } from "@/lib/format";
 import { findReviewerQueue } from "@/lib/reviews";
@@ -52,12 +50,9 @@ function statusOf(item: ReviewerQueueItemDTO): {
 }
 
 export default async function ReviewerHomePage({ searchParams }: PageProps<"/reviewer">) {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
 
-  const [records, profile] = await Promise.all([
-    findReviewerQueue(user.id),
-    hasReviewerProfile(user.id),
-  ]);
+  const records = await findReviewerQueue(user.id);
   const items = records.map((record) => toReviewerQueueItemDTO(record));
 
   const { tab: requested } = await searchParams;
@@ -75,28 +70,9 @@ export default async function ReviewerHomePage({ searchParams }: PageProps<"/rev
     <RoleArea
       user={user}
       title="Reviews"
-      description="Papers matched to you. Authors never learn who reviewed their work."
+      description="Papers from your conferences given to you to review. Their authors never learn who reviewed their work."
       current="/reviewer"
     >
-      {!profile && (
-        <div className="glass flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 sm:p-6">
-          <div className="flex min-w-0 items-start gap-4">
-            <span className="bg-warning/15 text-warning flex size-10 shrink-0 items-center justify-center rounded-xl">
-              <UserRoundPen aria-hidden className="size-5" strokeWidth={1.75} />
-            </span>
-            <div className="min-w-0 space-y-1">
-              <p className="font-medium">Complete your reviewer profile</p>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Papers are matched to you by discipline. Until you choose yours, you will not be
-                sent any.
-              </p>
-            </div>
-          </div>
-          <Button asChild size="lg">
-            <a href="/profile#reviewer">Complete profile</a>
-          </Button>
-        </div>
-      )}
       <StatTiles
         stats={[
           {

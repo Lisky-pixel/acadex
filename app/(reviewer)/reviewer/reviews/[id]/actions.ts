@@ -19,7 +19,7 @@ import {
 
 /**
  * Server actions for a reviewer's work on one paper. Every one starts with
- * `requireRole("REVIEWER")`; lib/reviews scopes every query to papers this
+ * `requireRole("USER", "REVIEWER")`; lib/reviews scopes every query to papers this
  * reviewer has been given.
  */
 
@@ -30,7 +30,7 @@ function pathOf(id: string) {
 }
 
 export async function acceptAction(formData: FormData): Promise<void> {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
   const id = String(formData.get("paperId") ?? "");
   if (!isUuid(id)) return;
   const { ip } = await getRequestMetadata();
@@ -40,7 +40,7 @@ export async function acceptAction(formData: FormData): Promise<void> {
 }
 
 export async function declineAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
   const id = String(formData.get("paperId") ?? "");
   const reason = String(formData.get("reason") ?? "");
   const conflict = formData.get("conflict") === "on";
@@ -59,16 +59,15 @@ export async function declineAction(_state: FormState, formData: FormData): Prom
 
 function reviewFrom(formData: FormData): ReviewInput {
   const score = Number(formData.get("score"));
-  const recommend = formData.get("recommend");
   return {
-    score: Number.isInteger(score) && score >= 1 && score <= 5 ? score : null,
-    recommend: recommend === "yes" ? true : recommend === "no" ? false : null,
+    score: Number.isInteger(score) && score >= 1 && score <= 3 ? score : null,
+    justification: String(formData.get("justification") ?? ""),
     comments: String(formData.get("comments") ?? ""),
   };
 }
 
 export async function saveReviewAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
   const id = String(formData.get("paperId") ?? "");
   if (!isUuid(id)) return { error: CLOSED };
 
@@ -104,7 +103,7 @@ export async function prepareMarkedUpAction(
   paperId: string,
   file: { filename: string; mimeType: string; sizeBytes: number },
 ): Promise<{ url: string; key: string; mimeType: string } | { error: string }> {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
   const result = await prepareAnnotatedUpload(user.id, String(paperId), {
     filename: String(file.filename),
     mimeType: String(file.mimeType),
@@ -124,7 +123,7 @@ export async function confirmMarkedUpAction(
   paperId: string,
   key: string,
 ): Promise<{ error?: string }> {
-  const user = await requireRole("REVIEWER");
+  const user = await requireRole("USER", "REVIEWER");
   const result = await confirmAnnotatedUpload(user, String(paperId), String(key));
   if (!result.ok) {
     switch (result.reason) {

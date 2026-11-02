@@ -103,7 +103,7 @@ export function toUserPaperDTO(record: OwnPaperRecord, now: Date = new Date()): 
 export type UserReviewDTO = {
   reviewer: string;
   score: number;
-  recommend: boolean;
+  justification: string;
   comments: string;
   submittedAt: string | null;
   markedUpCopy: { fileId: string; filename: string; sizeBytes: number } | null;
@@ -115,7 +115,7 @@ export function toUserReviewDTOs(records: OwnReviewRecord[]): UserReviewDTO[] {
     return {
       reviewer: `Reviewer ${index + 1}`,
       score: record.score ?? 0,
-      recommend: record.recommend ?? false,
+      justification: record.justification ?? "",
       comments: record.comments ?? "",
       submittedAt: record.submittedAt?.toISOString() ?? null,
       markedUpCopy: file

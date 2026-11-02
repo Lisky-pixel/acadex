@@ -29,7 +29,6 @@ export type ReviewerQueueItemDTO = {
   overdue: boolean;
   /** Set once the review is submitted. */
   score: number | null;
-  recommend: boolean | null;
   /** The paper has been decided or the review is in: nothing left to do. */
   closed: boolean;
 };
@@ -57,7 +56,6 @@ export function toReviewerQueueItemDTO(
     dueAt: record.dueAt.toISOString(),
     overdue: bucket !== "completed" && record.dueAt < now,
     score: submitted ? (record.review?.score ?? null) : null,
-    recommend: submitted ? (record.review?.recommend ?? null) : null,
     closed: bucket === "completed" || record.submission.status !== "UNDER_REVIEW",
   };
 }
@@ -88,7 +86,7 @@ export type ReviewerPaperDTO = {
   };
   review: {
     score: number | null;
-    recommend: boolean | null;
+    justification: string;
     comments: string;
     submitted: boolean;
     submittedAt: string | null;
@@ -136,7 +134,7 @@ export function toReviewerPaperDTO(record: ReviewerPaperRecord): ReviewerPaperDT
     review: review
       ? {
           score: review.score,
-          recommend: review.recommend,
+          justification: review.justification ?? "",
           comments: review.comments ?? "",
           submitted: review.status === "SUBMITTED",
           submittedAt: review.submittedAt?.toISOString() ?? null,

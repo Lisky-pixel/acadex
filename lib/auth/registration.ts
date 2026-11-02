@@ -1,8 +1,9 @@
 import { consumeToken, findValidToken, issueToken } from "@/lib/auth/account-tokens";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { normaliseEmail, type ReviewerProfileInput } from "@/lib/auth/schemas";
+import { normaliseEmail } from "@/lib/auth/schemas";
 import type { SessionUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { joinByToken } from "@/lib/participants";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { rateLimitKey, rateLimiter } from "@/lib/rate-limit";
@@ -18,11 +19,15 @@ import { rateLimitKey, rateLimiter } from "@/lib/rate-limit";
  * what differs is the email that arrives, and only the owner of the inbox
  * sees that.
  *
- * The public chooses between three roles here, and only three: a submitter
- * (USER), a reviewer, or an organiser. An organiser who signs up can only
- * request conferences, which stay pending until an administrator approves
- * them. Administrators exist only through lib/auth/invites.ts — the
- * `accountType` type below is what keeps it so.
+ * Two kinds of account are made here, and only two:
+ *
+ *   - an organiser, from the public signup page. They can only request
+ *     conferences, which stay pending until an administrator approves them;
+ *   - a participant (USER), through a conference's private link. They join
+ *     that conference, submit papers to it, and review each other's.
+ *
+ * Administrators exist only through lib/auth/invites.ts — the `accountType`
+ * type below is what keeps it so.
  */
 
 export const VERIFY_TTL_HOURS = 24;
@@ -56,24 +61,19 @@ async function sendVerificationEmail(user: { id: string; email: string; name: st
  * "check your inbox" message whatever happened here.
  */
 export async function startRegistration(input: {
-  accountType: "submitter" | "reviewer" | "organiser";
+  accountType: "organiser" | "participant";
   name: string;
   email: string;
   institution: string;
   password: string;
-  /** Required when signing up as a reviewer. */
-  reviewer?: ReviewerProfileInput;
+  /** The private link a participant signed up through. */
+  joinToken?: string;
 }): Promise<void> {
   const email = normaliseEmail(input.email);
   const name = input.name.trim();
   const institution = input.institution.trim();
-  const role =
-    input.accountType === "reviewer"
-      ? "REVIEWER"
-      : input.accountType === "organiser"
-        ? "ORGANISER"
-        : "USER";
-  if (role === "REVIEWER" && !input.reviewer) return;
+  const role = input.accountType === "organiser" ? "ORGANISER" : "USER";
+  if (role === "USER" && !input.joinToken) return;
 
   const limit = await rateLimiter.consume(rateLimitKey("register:email", email), PER_EMAIL_RULE);
   if (!limit.allowed) return;
@@ -97,6 +97,10 @@ export async function startRegistration(input: {
           `Someone tried to create a ${env.APP_NAME} account with this email address, but you already have one. If that was you, sign in instead:`,
           "",
           `${env.APP_URL}/login`,
+          "",
+          input.joinToken
+            ? `To join the conference you were invited to, sign in and then open its link again: ${env.APP_URL}/join/${input.joinToken}`
+            : "",
           "",
           `If you have forgotten your password you can reset it at ${env.APP_URL}/forgot-password. If it was not you, there is nothing you need to do.`,
         ].join("\n"),
@@ -133,25 +137,9 @@ export async function startRegistration(input: {
             select: { id: true, email: true, name: true },
           });
 
-      if (input.reviewer) {
-        // Only disciplines that exist; anything else in the form is ignored.
-        const disciplines = await tx.discipline.findMany({
-          where: { id: { in: input.reviewer.disciplineIds }, isActive: true },
-          select: { id: true },
-        });
-        const profile = {
-          academicRank: input.reviewer.academicRank,
-          yearsExperience: input.reviewer.yearsExperience,
-          expertise: input.reviewer.expertise,
-        };
-        await tx.reviewerProfile.upsert({
-          where: { userId: saved.id },
-          create: { userId: saved.id, ...profile, disciplines: { connect: disciplines } },
-          update: { ...profile, disciplines: { set: disciplines } },
-        });
-      } else {
-        await tx.reviewerProfile.deleteMany({ where: { userId: saved.id } });
-      }
+      // A participant joins the conference now; they cannot sign in, and so
+      // cannot do anything in it, until they confirm their email.
+      if (input.joinToken) await joinByToken(saved.id, input.joinToken, tx);
       return saved;
     });
   } catch (error) {

@@ -13,6 +13,9 @@ export async function contactAction(_state: FormState, formData: FormData): Prom
   const values = {
     name: String(formData.get("name") ?? ""),
     email: String(formData.get("email") ?? ""),
+    organisation: String(formData.get("organisation") ?? ""),
+    conference: String(formData.get("conference") ?? ""),
+    expectedPapers: String(formData.get("expectedPapers") ?? ""),
     topic: String(formData.get("topic") ?? ""),
     message: String(formData.get("message") ?? ""),
   };

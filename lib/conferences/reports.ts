@@ -187,8 +187,10 @@ export async function findConferenceReport(conferenceId: string, now: Date = new
 
 const iso = (date: Date | null | undefined) => (date ? date.toISOString().slice(0, 10) : null);
 
+export type Table = { header: string[]; rows: Array<Array<string | number | boolean | null>> };
+
 /** Every submitted paper, one row each, for organisers. */
-export async function exportPapers(conferenceId: string): Promise<string> {
+export async function paperTable(conferenceId: string): Promise<Table> {
   const papers = await db.submission.findMany({
     where: { conferenceId, status: { not: "DRAFT" } },
     orderBy: { submittedAt: "asc" },
@@ -206,12 +208,12 @@ export async function exportPapers(conferenceId: string): Promise<string> {
       submittedAt: true,
       decidedAt: true,
       abstract: true,
-      reviews: { where: { status: "SUBMITTED" }, select: { score: true, recommend: true } },
+      reviews: { where: { status: "SUBMITTED" }, select: { score: true } },
     },
   });
 
-  return toCsv(
-    [
+  return {
+    header: [
       "Reference",
       "Title",
       "Authors",
@@ -224,11 +226,13 @@ export async function exportPapers(conferenceId: string): Promise<string> {
       "Submitted",
       "Reviews in",
       "Average score",
-      "Recommended by",
+      "Fully accept",
+      "Partially accept",
+      "Reject",
       "Decided",
       "Abstract",
     ],
-    papers.map((paper) => {
+    rows: papers.map((paper) => {
       const scores = paper.reviews.map((review) => review.score ?? 0).filter(Boolean);
       return [
         paper.reference,
@@ -243,22 +247,23 @@ export async function exportPapers(conferenceId: string): Promise<string> {
         iso(paper.submittedAt),
         paper.reviews.length,
         scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
-        paper.reviews.filter((review) => review.recommend).length,
+        paper.reviews.filter((review) => review.score === 3).length,
+        paper.reviews.filter((review) => review.score === 2).length,
+        paper.reviews.filter((review) => review.score === 1).length,
         iso(paper.decidedAt),
         paper.abstract,
       ];
     }),
-  );
+  };
 }
 
 /** Every review, one row each, with the reviewer named — organisers only. */
-export async function exportReviews(conferenceId: string): Promise<string> {
+export async function reviewTable(conferenceId: string): Promise<Table> {
   const assignments = await db.assignment.findMany({
     where: { submission: { conferenceId } },
     orderBy: [{ submission: { reference: "asc" } }, { assignedAt: "asc" }],
     select: {
       status: true,
-      isTiebreaker: true,
       assignedAt: true,
       dueAt: true,
       completedAt: true,
@@ -266,7 +271,9 @@ export async function exportReviews(conferenceId: string): Promise<string> {
       conflictDeclared: true,
       reviewer: { select: { name: true, email: true, institution: true } },
       submission: { select: { reference: true, title: true } },
-      review: { select: { score: true, recommend: true, comments: true, status: true } },
+      review: {
+        select: { score: true, justification: true, comments: true, status: true },
+      },
     },
   });
 
@@ -278,24 +285,23 @@ export async function exportReviews(conferenceId: string): Promise<string> {
     COMPLETED: "Submitted",
   };
 
-  return toCsv(
-    [
+  return {
+    header: [
       "Paper",
       "Title",
       "Reviewer",
       "Reviewer email",
       "Reviewer institution",
       "Status",
-      "Tie-breaker",
       "Assigned",
       "Due",
       "Submitted",
-      "Score (1-5)",
-      "Recommends",
-      "Comments",
+      "Score (3 = fully accept, 2 = partially accept, 1 = reject)",
+      "Justification",
+      "Feedback",
       "Declined because",
     ],
-    assignments.map((assignment) => {
+    rows: assignments.map((assignment) => {
       const submitted = assignment.review?.status === "SUBMITTED";
       return [
         assignment.submission.reference,
@@ -304,17 +310,16 @@ export async function exportReviews(conferenceId: string): Promise<string> {
         assignment.reviewer.email,
         assignment.reviewer.institution,
         STATUS[assignment.status] ?? assignment.status,
-        assignment.isTiebreaker ? "Yes" : "No",
         iso(assignment.assignedAt),
         iso(assignment.dueAt),
         iso(assignment.completedAt),
         submitted ? (assignment.review?.score ?? null) : null,
-        submitted ? (assignment.review?.recommend ? "Yes" : "No") : null,
+        submitted ? (assignment.review?.justification ?? null) : null,
         submitted ? (assignment.review?.comments ?? null) : null,
         assignment.conflictDeclared
           ? `Conflict of interest${assignment.declineReason ? `: ${assignment.declineReason}` : ""}`
           : assignment.declineReason,
       ];
     }),
-  );
+  };
 }

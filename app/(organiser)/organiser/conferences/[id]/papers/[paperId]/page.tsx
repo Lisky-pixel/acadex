@@ -6,7 +6,7 @@ import { AssignReviewerForm, DecisionForm } from "@/app/(organiser)/organiser/fo
 import { BackLink } from "@/components/back-link";
 import { DocumentPane } from "@/components/document-pane";
 import { RoleArea } from "@/components/role-area";
-import { Recommendation, ScoreMeter } from "@/components/score";
+import { ScoreBadge } from "@/components/score";
 import { StatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
 import {
@@ -99,8 +99,8 @@ export default async function OrganiserPaperPage({
               </h2>
               {paper.reviewsIn > 0 && (
                 <p className="text-muted-foreground text-sm">
-                  Average {paper.averageScore}/5 · recommended by {paper.recommended} of{" "}
-                  {paper.reviewsIn}
+                  Average score {paper.averageScore} of 3 · {paper.recommended} of {paper.reviewsIn}{" "}
+                  would accept
                 </p>
               )}
             </div>
@@ -146,16 +146,26 @@ export default async function OrganiserPaperPage({
                     {assignment.review?.submitted && (
                       <div className="border-border space-y-3 border-t pt-4">
                         <div className="flex flex-wrap items-center gap-3">
-                          {assignment.review.score && (
-                            <ScoreMeter score={assignment.review.score} />
-                          )}
-                          {assignment.review.recommend !== null && (
-                            <Recommendation recommend={assignment.review.recommend} />
-                          )}
+                          {assignment.review.score ? (
+                            <ScoreBadge score={assignment.review.score} />
+                          ) : null}
                         </div>
-                        <p className="text-sm leading-relaxed whitespace-pre-line">
-                          {assignment.review.comments}
-                        </p>
+                        {assignment.review.justification && (
+                          <div className="space-y-1">
+                            <p className="text-muted-foreground text-xs font-medium">
+                              Why this score
+                            </p>
+                            <p className="text-sm leading-relaxed whitespace-pre-line">
+                              {assignment.review.justification}
+                            </p>
+                          </div>
+                        )}
+                        <div className="space-y-1">
+                          <p className="text-muted-foreground text-xs font-medium">Feedback</p>
+                          <p className="text-sm leading-relaxed whitespace-pre-line">
+                            {assignment.review.comments}
+                          </p>
+                        </div>
                         {assignment.review.markedUpCopy && (
                           <Button asChild variant="outline" size="sm">
                             <a href={`${base}/files/${assignment.review.markedUpCopy.fileId}`}>

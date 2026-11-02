@@ -1,18 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import {
-  AvatarUploader,
-  CvUploader,
-  PasswordForm,
-  ProfileForm,
-  ReviewerProfileForm,
-} from "@/app/(account)/profile/profile-forms";
+import { AvatarUploader, PasswordForm, ProfileForm } from "@/app/(account)/profile/profile-forms";
 import { RoleArea } from "@/components/role-area";
 import { requireUser } from "@/lib/auth/guards";
 import { toOwnProfileDTO } from "@/lib/dto/profile";
-import { env } from "@/lib/env";
 import { findProfile } from "@/lib/profile";
-import { findDisciplines } from "@/lib/submissions";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -20,10 +12,9 @@ const memberSinceFormat = new Intl.DateTimeFormat("en-GB", { month: "long", year
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const [record, disciplines] = await Promise.all([findProfile(user.id), findDisciplines()]);
+  const record = await findProfile(user.id);
   if (!record) notFound();
   const profile = toOwnProfileDTO(record);
-  const canReview = profile.role === "USER" || profile.role === "REVIEWER";
 
   return (
     <RoleArea
@@ -49,38 +40,6 @@ export default async function ProfilePage() {
           institution={profile.institution}
         />
       </Section>
-
-      {canReview && (
-        <Section
-          id="reviewer"
-          title={profile.role === "REVIEWER" ? "Reviewing" : "Become a reviewer"}
-          description={
-            profile.role === "REVIEWER"
-              ? "What you can review. Organisers see this and your CV; authors never learn who you are."
-              : "Review papers in your discipline as well as submitting your own. You will never be given your own paper."
-          }
-        >
-          <div className="space-y-8">
-            <ReviewerProfileForm
-              disciplines={disciplines}
-              isReviewer={profile.role === "REVIEWER"}
-              initial={{
-                academicRank: profile.reviewer?.academicRank ?? "",
-                yearsExperience:
-                  profile.reviewer !== null ? String(profile.reviewer.yearsExperience) : "",
-                expertise: profile.reviewer?.expertise ?? "",
-                disciplineIds: profile.reviewer?.disciplines.map((d) => d.id) ?? [],
-              }}
-            />
-            {profile.reviewer && (
-              <div className="space-y-3">
-                <p className="text-sm font-medium">Your CV</p>
-                <CvUploader current={profile.reviewer.cv} maxBytes={env.MAX_UPLOAD_BYTES} />
-              </div>
-            )}
-          </div>
-        </Section>
-      )}
 
       <Section
         title="Password"

@@ -1,55 +1,67 @@
 @AGENTS.md
 
-# Academic Peer Review — working context
+# Acadex (Academic Peer Review) — working context
 
-Peer review for academic conferences (formerly "ReviewFlow", a general
-document-review tool; the repository folder still has the old name). The
-owner's market is the academic conference sector in emerging markets, part of
-the wider conference and events (MICE) industry. Competitors named by the
-owner: EventsAir, Four Waves. Peer review comes first; registration, tickets
-and programmes are not in scope.
+Peer review for academic conferences, branded **Acadex** with "Academic Peer
+Review" as its subtitle (formerly "ReviewFlow"; the repository folder still
+has that name). The owner's market is the academic conference sector in
+emerging markets, part of the wider conference and events (MICE) industry.
+Competitors named by the owner: EventsAir, Four Waves. Peer review comes
+first; registration, tickets and programmes are not in scope.
 
-The flow: an administrator creates a conference and attaches its organisers.
-Submitters send papers to open calls. When the call closes (or an organiser
-clicks "Match reviewers now"), each paper is matched automatically to
-reviewers in its discipline. Reviewers score it 1–5, recommend it or not,
-comment, and may upload a marked-up copy. If reviews disagree, a tie-breaker
-reviewer is added. Organisers accept or reject; the submitter is emailed and
-reads every review, with reviewers anonymous.
+The flow (owner's brief after the first demo, Nov 2026): only conference
+organisers sign up from the home page. An organiser requests a conference,
+pays its invoice outside the platform, and an administrator approves it. The
+approved conference has a **private signup link**; only people who join
+through it can submit, and those participants are also the reviewers. When
+the call closes (or the organiser clicks "Match reviewers now"), each paper
+goes to two other participants, never its own author. The organiser presses
+**Notify reviewers** to email them (again for a reminder). Reviewers write
+feedback, score 3 = fully accept, 2 = partially accept, 1 = reject, justify
+the score, and may upload a marked-up copy. The organiser is emailed per
+review, decides, and the author reads every review with reviewers anonymous.
+There is no tie-breaker.
 
 ## Status
 
-The rebuild for conferences is done and verified locally (October 2026): all
-pages for the four roles, the demo seed, unit and database tests (including
-`lib/workflow/flow.db.test.ts`, the whole journey), and the accessibility
-suite. Nothing is deployed yet; `docs/DEPLOY.md` has the steps. No email has
-ever been sent through Resend.
+Built and verified locally (November 2026): the Acadex rework above, on top
+of the conference rebuild, organiser self-signup and invoices. Unit and
+database tests (`lib/workflow/flow.db.test.ts` is the whole journey), the
+accessibility suite, lint and a production build all pass. Live on Vercel
+with Resend; the new migration applies itself on deploy.
 
-Not built yet, agreed for after the first demo: online payment for organiser
-packages (invoices are paid outside the platform and marked paid by an
-administrator, which emails a receipt),
-a browser test of the full flow, and admin management of the disciplines list
-(it is seeded).
+Not built yet: online payment for organiser packages (an administrator marks
+invoices paid, which emails a receipt), a browser test of the full flow, and
+admin management of the disciplines list (it is seeded).
 
 ## How it fits together
 
-- **Roles** (`Role`): `USER` is a submitter; `REVIEWER` reviews and can also
-  submit; `ORGANISER` runs the conferences they are attached to
-  (`ConferenceOrganiser`); `ADMIN` runs the platform and acts as organiser of
-  any conference. Homes: `/dashboard`, `/reviewer`, `/organiser`, `/admin`
-  (`HOME_PATH`). A new area must also go in `proxy.ts`'s protected list.
-- **Signup** (`lib/auth/registration.ts`) chooses submitter, reviewer or
-  organiser. A reviewer gives rank, years, expertise and disciplines
-  (`ReviewerProfile`). Administrators exist only by invitation; organisers can
-  also be invited. A submitter becomes
-  a reviewer from their profile. `/register` must still answer the same way
-  whether or not the address is taken.
+- **Roles** (`Role`): `USER` is a participant (submits and reviews in the
+  conferences they joined); `REVIEWER` is a legacy role from the global
+  reviewer pool, treated like `USER`; `ORGANISER` runs the conferences they
+  are attached to (`ConferenceOrganiser`); `ADMIN` runs the platform and acts
+  as organiser of any conference. Homes: `/dashboard`, `/reviewer`,
+  `/organiser`, `/admin` (`HOME_PATH`). A new area must also go in
+  `proxy.ts`'s protected list.
+- **Signup** (`lib/auth/registration.ts`): `/register` is for organisers
+  only. Participants sign up at `/join/[token]` (`accountType:
+"participant"` with the token); without a valid token nothing is created.
+  A signed-in participant joins another conference with the Join button on
+  the same page (one account can be in several conferences). Administrators
+  exist only by invitation; organisers can also be invited. `/register` must
+  still answer the same way whether or not the address is taken.
+- **Participants** (`lib/participants`): `ConferenceParticipant` rows.
+  `Conference.joinToken` is set on approval (`newJoinToken()`), works until
+  the call closes, and can be replaced by the organiser
+  (`replaceJoinToken`); people who joined stay joined. Only participants can
+  create papers in a conference (`createDraft` → `not_participant`).
 - **Conferences** (`lib/conferences`): created by administrators at
   `/admin/conferences`. Settings: dates (call opens/closes, reviews due),
   reviewers per paper (1–3), papers per reviewer (2–5), double-blind or not,
   full paper or abstract only, topics, package name and paper limit.
-  Organiser pages are `/organiser/conferences/[id]` (papers, reviewers,
-  reports, Excel export) and `.../papers/[paperId]` (reviews, add/remove
+  Organiser pages are `/organiser/conferences/[id]` (signup link, review
+  phase with Notify reviewers, tabs for papers, participants, review progress
+  and reports; Excel or `?format=csv` export, built by `lib/conferences/xlsx.ts`) and `.../papers/[paperId]` (reviews, add/remove
   reviewer, decision). `requireOrganiserOf()` guards them.
 - **Conference requests and billing** (`lib/billing`, owner's choice of
   "option 2", Oct 2026): an organiser requests a conference at
@@ -69,17 +81,25 @@ a browser test of the full flow, and admin management of the disciplines list
   Other), type, abstract, file. Editable while `DRAFT` or `SUBMITTED`; locked
   once reviewers have it. Uploaded files (PDF/DOCX only) are scrubbed of names
   in their metadata, labelled "Author", before being stored.
-- **Matching** (`lib/matching`): rules are pure functions in `select.ts`
-  (never the submitter, never anyone already asked, never the same
-  institution, never over the conference workload limit, only the paper's
-  discipline unless it is Other, least busy first, random ties). Every
-  assigning transaction holds a per-conference advisory lock.
-  `settleReviews()` decides what happens when reviews change: wait, add a
-  tie-breaker (recommendations split or scores ≥2 apart, once), or mark the
-  reviews complete.
-- **Reviews** (`lib/reviews`): accept or decline (a conflict of interest is a
-  decline with a flag); declining finds a replacement at once. A sent review
-  cannot be changed. Marked-up copies are scrubbed, labelled "Reviewer".
+- **Matching** (`lib/matching`): candidates are the conference's
+  participants with a paper in play. Rules are pure functions in
+  `select.ts`: never the author, never anyone already asked, never over the
+  workload limit; then least busy first, then people whose own paper still
+  needs reviewers (this keeps loads exactly even), then same discipline, then
+  another institution, random ties. Discipline and institution are
+  preferences, not rules. Every assigning transaction holds a per-conference
+  advisory lock. Matching is silent: `Assignment.notifiedAt` stays null until
+  `notifyReviewers()` (the organiser's button) emails each reviewer once with
+  their count; after that (`Conference.reviewersNotifiedAt` set), new
+  assignments are emailed at once. Reminders only go to notified
+  assignments. `settleReviews()` marks reviews complete when all are in.
+- **Reviews** (`lib/reviews`): score 1–3 (`SCORE_LABEL` in
+  `select.ts`), `justification` and `comments` (the feedback); all three are
+  required to send. Accept or decline (a conflict of interest is a decline
+  with a flag); declining finds a replacement at once. Each sent review
+  emails the organisers (`toOrganiser.reviewSubmitted`) until the last one,
+  which sends "reviews complete" instead. A sent review cannot be changed.
+  Marked-up copies are scrubbed, labelled "Reviewer".
 - **Decisions**: organisers decide from `UNDER_REVIEW` or `REVIEWS_COMPLETE`;
   open assignments are cancelled. Submitters see every review only after a
   decision (`findOwnReviews`), as "Reviewer 1, 2, 3".
@@ -98,12 +118,23 @@ a browser test of the full flow, and admin management of the disciplines list
   `APP_URL`.
 - CI (`.github/workflows/ci.yml`) runs typecheck, lint, format and every
   test against a Postgres service on each push to `main`.
-- **Help** (`/help`): questions and a contact form that emails every
-  administrator.
+- **Help and contact**: `/help` is questions only. `/contact` is the
+  enquiry form (topic, organisation, conference, papers expected), emailed to
+  every administrator (`lib/support.ts`), rate limited per address. Both use
+  `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`), which has
+  "Contact us" at the top.
+- **Home page**: organiser-only. The hero visual is `MiniDashboardVisual`:
+  live platform figures (`lib/stats.ts`, each shown only once it is ≥ 10)
+  above an example conference that is labelled as an example.
 - **Seed**: `pnpm db:seed` (dev: disciplines, accounts, two demo conferences
   driven through the real workflow), `pnpm db:seed:reference` (disciplines
   only), `pnpm db:seed:demo` (demo data on a live site; needs `DEMO_PASSWORD`;
-  accounts are `<role>@demo.invalid`).
+  accounts are `<key>@demo.invalid`). The demo: a conference under review
+  (participants 1–6), one taking papers (participants 6–8), and a pending
+  request with an unpaid invoice. To try the seed without touching the dev
+  database, create a scratch database in the same container and point
+  `DATABASE_URL` at it for `db:deploy` and `db:seed` (environment variables
+  win over `.env.local`).
 
 ## Still true from the original build
 
@@ -252,6 +283,8 @@ not carry meaning. Every page is "glass": frosted cards over a soft blue backdro
 - Changing theme is animated: `ThemeToggle` uses the View Transitions API to
   spread the new theme as a circle from the switch. Without the API, or with
   reduced motion, it changes instantly.
+- The wordmark (`components/brand.tsx`) is "Acadex" with a small
+  uppercase "Academic Peer Review" beneath it, after the blue underline.
 - Signed-in pages render inside `RoleArea` (`components/role-area.tsx`); its
   links come from `components/nav.ts`.
 - Landing-page pictures are drawn in markup (`components/home-visuals.tsx`),
@@ -261,7 +294,8 @@ not carry meaning. Every page is "glass": frosted cards over a soft blue backdro
 ## Profiles
 
 `/profile` (all roles): name, bio, picture, change password. Code in
-`lib/profile/`.
+`lib/profile/`. The reviewer details and CV section was removed with the
+global reviewer pool; `ReviewerProfile` and its library code remain.
 
 - Pictures are stored on the `User` row, not in object storage: the browser
   resizes them to 256px, and they must be served through an access check.
@@ -274,6 +308,8 @@ not carry meaning. Every page is "glass": frosted cards over a soft blue backdro
 ## Dev accounts
 
 All seeded accounts use `Password123!`, at `@apr.local`: `admin`,
-`organiser`, `reviewer1`…`reviewer8` (disciplines and institutions differ),
-`user1`…`user3`. Re-seed from scratch with `pnpm db:reset` then
-`pnpm db:seed`; Prisma asks for explicit consent before resetting.
+`organiser`, `participant1`…`participant8` (institutions differ). Re-seed
+from scratch with `pnpm db:reset` then `pnpm db:seed`; Prisma asks for
+explicit consent before resetting. A database seeded before the Acadex rework
+still has the old `reviewer1`… and `user1`… accounts and none of the
+participant demo; the seed leaves existing demo conferences alone.

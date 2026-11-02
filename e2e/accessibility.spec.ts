@@ -68,10 +68,11 @@ const PUBLIC_PAGES = [
   "/",
   "/login",
   "/register",
-  "/register?as=reviewer",
+  "/contact",
   "/forgot-password",
   "/help",
   "/invite/not-a-real-token",
+  "/join/not-a-real-token",
 ];
 
 /** Visits each path, then the first link matching `detail` found on the last one. */
@@ -101,8 +102,9 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
-    test("the submitter's pages have no detectable accessibility violations", async ({ page }) => {
-      await login(page, "user1@apr.local");
+    // Participant 6 is in a conference still taking papers and in one under review.
+    test("a participant's papers have no detectable accessibility violations", async ({ page }) => {
+      await login(page, "participant6@apr.local");
       await checkPages(page, ["/dashboard", "/profile", "/help"], {
         from: "/dashboard",
         link: "/dashboard/papers/new",
@@ -110,26 +112,45 @@ for (const scheme of ["light", "dark"] as const) {
       await checkPages(page, [], { from: "/dashboard", link: "/dashboard/papers/01" });
     });
 
-    test("the reviewer's pages have no detectable accessibility violations", async ({ page }) => {
-      await login(page, "reviewer4@apr.local");
-      await checkPages(
-        page,
-        ["/reviewer", "/reviewer?tab=active", "/reviewer?tab=completed", "/profile"],
-        { from: "/reviewer?tab=completed", link: "/reviewer/reviews/" },
-      );
+    test("a participant's reviews have no detectable accessibility violations", async ({
+      page,
+    }) => {
+      await login(page, "participant6@apr.local");
+      await checkPages(page, ["/reviewer", "/reviewer?tab=active", "/reviewer?tab=completed"], {
+        from: "/reviewer",
+        link: "/reviewer/reviews/",
+      });
     });
 
     test("the organiser's pages have no detectable accessibility violations", async ({ page }) => {
       await login(page, "organiser@apr.local");
-      await checkPages(page, ["/organiser", "/organiser/reviewers", "/organiser/conferences/new"], {
+      await checkPages(page, ["/organiser", "/organiser/conferences/new"], {
         from: "/organiser",
-        link: "/organiser/conferences/",
+        link: "/organiser/conferences/0",
       });
+      // The first conference is the request still waiting for approval; the
+      // rest are checked on the one under review, which has every kind of data.
+      await page.goto("/organiser");
+      await page.getByRole("link", { name: /West African Health Research Summit/ }).click();
+      await page.waitForURL(/\/organiser\/conferences\/[0-9a-f-]{36}$/);
       const conference = page.url();
-      await checkPages(page, [`${conference}?tab=reviewers`, `${conference}?tab=reports`], {
-        from: conference,
-        link: `${new URL(conference).pathname}/papers/`,
-      });
+      await checkPages(
+        page,
+        [
+          `${conference}?tab=participants`,
+          `${conference}?tab=reviewers`,
+          `${conference}?tab=reports`,
+        ],
+        { from: conference, link: `${new URL(conference).pathname}/papers/` },
+      );
+
+      // The conference's private signup link, as an organiser sees it.
+      await page.goto(conference);
+      const link = page.getByRole("textbox", { name: "Private signup link" });
+      if ((await link.count()) > 0) {
+        await page.goto(new URL(await link.inputValue()).pathname);
+        await expectNoViolations(page, "the signup link");
+      }
     });
 
     test("the administrator's pages have no detectable accessibility violations", async ({
@@ -159,7 +180,7 @@ for (const scheme of ["light", "dark"] as const) {
 }
 
 test("the menus are operable from the keyboard alone", async ({ page }) => {
-  await login(page, "user1@apr.local");
+  await login(page, "participant6@apr.local");
 
   // Tab to the account menu, open it with the keyboard, and reach Sign out.
   const menu = page.getByRole("button", { name: "Account menu" });
@@ -192,7 +213,7 @@ test("the application's own pages do not violate its Content Security Policy", a
   await page.goto("/");
   await page.goto("/login");
   await login(page, "admin@apr.local");
-  for (const path of ["/admin", "/organiser/reviewers", "/help", "/profile"]) {
+  for (const path of ["/admin", "/contact", "/help", "/profile"]) {
     await page.goto(path);
   }
   // Opening menus exercises the client-side code that renders into portals.

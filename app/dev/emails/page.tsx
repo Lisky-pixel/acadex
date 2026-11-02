@@ -39,6 +39,24 @@ const GROUPS: Array<{ audience: string; messages: Array<[string, Message]> }> = 
   {
     audience: "To the reviewer",
     messages: [
+      [
+        "Notify reviewers",
+        toReviewer.papersWaiting({
+          conferenceName: CONFERENCE,
+          count: 2,
+          dueOn: "14 Dec 2026",
+          reminder: false,
+        }),
+      ],
+      [
+        "Notify reviewers (reminder)",
+        toReviewer.papersWaiting({
+          conferenceName: CONFERENCE,
+          count: 1,
+          dueOn: "14 Dec 2026",
+          reminder: true,
+        }),
+      ],
       ["Paper assigned", toReviewer.assignmentReceived(SAMPLE, "14 Dec 2026")],
       ["Review no longer needed", toReviewer.assignmentCancelled(SAMPLE)],
       ["Reminder: 7 days", toReviewer.deadlineApproaching(SAMPLE, "14 Dec 2026", 7)],
@@ -59,7 +77,7 @@ const GROUPS: Array<{ audience: string; messages: Array<[string, Message]> }> = 
           amount: "USD 10.00",
           dueOn: "2 Nov 2026",
           paymentInstructions:
-            "Bank: Example Bank\nAccount name: Academic Peer Review Ltd\nAccount number: 0123456789\n\nOr pay by mobile money to 0800 000 0000.",
+            "Bank: Example Bank\nAccount name: Acadex Ltd\nAccount number: 0123456789\n\nOr pay by mobile money to 0800 000 0000.",
         }),
       ],
       [
@@ -68,6 +86,7 @@ const GROUPS: Array<{ audience: string; messages: Array<[string, Message]> }> = 
           conferenceId: SAMPLE.conferenceId,
           conferenceName: CONFERENCE,
           opensOn: "20 Oct 2026",
+          joinUrl: "https://example.com/join/6f3c2a9b1d4e8f70a5c3e2d1b9a8f7e6",
         }),
       ],
       [
@@ -93,6 +112,16 @@ const GROUPS: Array<{ audience: string; messages: Array<[string, Message]> }> = 
   {
     audience: "To organisers",
     messages: [
+      [
+        "Reviewers matched",
+        toOrganiser.reviewersMatched({
+          conferenceId: SAMPLE.conferenceId,
+          conferenceName: CONFERENCE,
+          papers: 48,
+          alreadyNotified: false,
+        }),
+      ],
+      ["Review received", toOrganiser.reviewSubmitted(SAMPLE, 1, 2)],
       ["Needs reviewers", toOrganiser.needsReviewers(SAMPLE, 1)],
       ["Reviews complete", toOrganiser.reviewsComplete(SAMPLE)],
       ["Review overdue", toOrganiser.reviewOverdue(SAMPLE, "14 Dec 2026")],
@@ -121,7 +150,7 @@ export default async function EmailPreviewsPage({ searchParams }: PageProps<"/de
   const all = GROUPS.flatMap((group) => group.messages);
   const [label, message] = all.find(([name]) => slug(name) === t) ?? all[0]!;
   const { html, text } = await renderNotificationEmail(message.email.content, {
-    appName: "Academic Peer Review",
+    appName: "Acadex",
     appUrl: "http://localhost:3000",
   });
 

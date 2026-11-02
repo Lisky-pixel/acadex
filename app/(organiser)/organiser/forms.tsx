@@ -1,10 +1,11 @@
 "use client";
 
-import { Gavel, Shuffle, UserPlus } from "lucide-react";
-import { useActionState } from "react";
+import { Check, Copy, Gavel, Mail, Shuffle, UserPlus } from "lucide-react";
+import { useActionState, useState } from "react";
 import {
   assignReviewerAction,
   decideAction,
+  notifyReviewersAction,
   runMatchingAction,
 } from "@/app/(organiser)/organiser/actions";
 import { ChoiceGroup, FormError, FormMessage, TextAreaField } from "@/components/form";
@@ -159,6 +160,62 @@ export function DecisionForm({
         <Gavel aria-hidden />
         {pending ? "Saving…" : "Save decision"}
       </Button>
+    </form>
+  );
+}
+
+/** The conference's private signup link, with a button to copy it. */
+export function SignupLink({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        readOnly
+        value={url}
+        aria-label="Private signup link"
+        onFocus={(event) => event.currentTarget.select()}
+        className={`${CONTROL} h-10 min-w-0 flex-1 basis-72 font-mono text-xs`}
+      />
+      <Button
+        type="button"
+        size="lg"
+        className="h-10"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2500);
+          } catch {
+            setCopied(false);
+          }
+        }}
+      >
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+        {copied ? "Copied" : "Copy link"}
+      </Button>
+    </div>
+  );
+}
+
+/** Emails every reviewer their papers; a second press is a reminder. */
+export function NotifyReviewersForm({
+  conferenceId,
+  notifiedBefore,
+}: {
+  conferenceId: string;
+  notifiedBefore: boolean;
+}) {
+  const [state, action, pending] = useActionState(notifyReviewersAction, INITIAL);
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="conferenceId" value={conferenceId} />
+      <Button type="submit" size="lg" className="h-10 px-4 text-sm" disabled={pending}>
+        <Mail aria-hidden />
+        {pending ? "Sending…" : notifiedBefore ? "Send a reminder" : "Notify reviewers"}
+      </Button>
+      {state.success && state.values?.message && (
+        <FormMessage tone="success">{state.values.message}</FormMessage>
+      )}
     </form>
   );
 }

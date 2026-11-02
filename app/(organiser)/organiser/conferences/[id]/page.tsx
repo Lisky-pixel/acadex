@@ -12,7 +12,12 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { RunMatchingForm } from "@/app/(organiser)/organiser/forms";
+import { replaceLinkAction } from "@/app/(organiser)/organiser/actions";
+import {
+  NotifyReviewersForm,
+  RunMatchingForm,
+  SignupLink,
+} from "@/app/(organiser)/organiser/forms";
 import { BackLink } from "@/components/back-link";
 import { BarList } from "@/components/bar-list";
 import { CONTROL } from "@/components/form";
@@ -25,14 +30,21 @@ import { findConference, findConferencePapers, type PaperFilter } from "@/lib/co
 import { requireOrganiserOf } from "@/lib/conferences/guard";
 import { findConferenceReport } from "@/lib/conferences/reports";
 import { PHASE_LABEL, toConferenceDetailDTO, toPaperRowDTO } from "@/lib/dto/conference";
+import { env } from "@/lib/env";
 import { formatDate } from "@/lib/format";
+import { findParticipants } from "@/lib/participants";
 import type { SubmissionStatus } from "@/lib/generated/prisma/client";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/submissions/stage";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Conference" };
 
-const TABS = { papers: "Papers", reviewers: "Reviewers", reports: "Reports" } as const;
+const TABS = {
+  papers: "Papers",
+  participants: "Participants",
+  reviewers: "Review progress",
+  reports: "Reports",
+} as const;
 type Tab = keyof typeof TABS;
 
 const STATUS_FILTERS: Array<{ value: PaperFilter["status"] | ""; label: string }> = [
@@ -133,15 +145,18 @@ export default async function ConferencePage({
     );
   }
 
-  const [allPapers, papers, report] = await Promise.all([
+  const [allPapers, papers, report, participants] = await Promise.all([
     findConferencePapers(id),
     tab === "papers" ? findConferencePapers(id, { status, topic, query: search }) : [],
-    tab === "papers" ? null : findConferenceReport(id),
+    tab === "reviewers" || tab === "reports" ? findConferenceReport(id) : null,
+    tab === "participants" ? findParticipants(id) : [],
   ]);
+  const callOpen = new Date() < new Date(conference.closesAt);
   const all = allPapers.map((paper) => toPaperRowDTO(paper));
   const rows = papers.map((paper) => toPaperRowDTO(paper));
   const count = (statuses: SubmissionStatus[]) =>
     all.filter((paper) => statuses.includes(paper.status)).length;
+  const underReview = all.filter((paper) => paper.status === "UNDER_REVIEW").length;
   const needsReviewers = all.filter(
     (paper) =>
       ["SUBMITTED", "UNDER_REVIEW"].includes(paper.status) &&
@@ -169,17 +184,32 @@ export default async function ConferencePage({
       actions={
         <>
           <Button asChild variant="outline" size="lg">
-            <a href={`${base}/export/papers`}>
+            <a href={`${base}/export/papers`} title="Excel workbook (.xlsx)">
               <Download aria-hidden />
               Papers (Excel)
             </a>
           </Button>
           <Button asChild variant="outline" size="lg">
-            <a href={`${base}/export/reviews`}>
+            <a href={`${base}/export/reviews`} title="Excel workbook (.xlsx)">
               <Download aria-hidden />
               Reviews (Excel)
             </a>
           </Button>
+          <span className="text-muted-foreground flex items-center gap-3 text-sm">
+            CSV:
+            <a
+              href={`${base}/export/papers?format=csv`}
+              className="hover:text-foreground underline underline-offset-4"
+            >
+              papers
+            </a>
+            <a
+              href={`${base}/export/reviews?format=csv`}
+              className="hover:text-foreground underline underline-offset-4"
+            >
+              reviews
+            </a>
+          </span>
           {user.role === "ADMIN" && (
             <Button asChild variant="ghost" size="lg">
               <Link href={`/admin/conferences/${id}`}>
@@ -234,19 +264,86 @@ export default async function ConferencePage({
         ]}
       />
 
-      {(needsReviewers > 0 || count(["SUBMITTED"]) > 0) && (
-        <section className="glass flex flex-wrap items-center justify-between gap-5 rounded-2xl p-5 sm:p-6">
-          <div className="max-w-xl min-w-0 space-y-1">
-            <h2 className="font-medium">Match reviewers</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        <section aria-labelledby="signup-link" className="glass space-y-4 rounded-2xl p-5 sm:p-6">
+          <div className="space-y-1">
+            <h2 id="signup-link" className="font-medium">
+              Private signup link
+            </h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              Papers are matched automatically by discipline when the call closes on{" "}
-              {formatDate(conference.closesAt)}. Matching now sends them to reviewers straight away,
-              and submitters can no longer edit them.
+              Share this with your authors. Only people who join through it can submit papers, and
+              after the call closes they review each other’s papers — never their own.{" "}
+              {conference.participants}{" "}
+              {conference.participants === 1 ? "person has" : "people have"} joined.
             </p>
           </div>
-          <RunMatchingForm conferenceId={id} />
+          {conference.joinPath ? (
+            <>
+              <SignupLink url={`${env.APP_URL}${conference.joinPath}`} />
+              {callOpen ? null : (
+                <p className="text-muted-foreground text-xs">
+                  The call has closed, so the link no longer accepts new people.
+                </p>
+              )}
+              <details className="text-sm">
+                <summary className="text-muted-foreground hover:text-foreground cursor-pointer list-none underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+                  Replace this link
+                </summary>
+                <form
+                  action={replaceLinkAction}
+                  className="border-border mt-3 flex flex-wrap items-center gap-3 rounded-xl border p-3"
+                >
+                  <input type="hidden" name="conferenceId" value={id} />
+                  <p className="text-muted-foreground min-w-0 flex-1 basis-52">
+                    The current link stops working. People who already joined stay joined.
+                  </p>
+                  <Button type="submit" variant="outline" size="sm">
+                    Replace link
+                  </Button>
+                </form>
+              </details>
+            </>
+          ) : (
+            <p className="text-sm">The link appears here once the conference is approved.</p>
+          )}
         </section>
-      )}
+
+        <section aria-labelledby="review-phase" className="glass space-y-4 rounded-2xl p-5 sm:p-6">
+          <div className="space-y-1">
+            <h2 id="review-phase" className="font-medium">
+              Review phase
+            </h2>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              {callOpen
+                ? `When the call closes on ${formatDate(conference.closesAt)}, each paper is given automatically to ${conference.reviewersPerPaper} participants to review, never its own author.`
+                : `Each paper goes to ${conference.reviewersPerPaper} participants to review, never its own author. Reviews are due ${formatDate(conference.reviewDeadline)}.`}
+            </p>
+          </div>
+          {(needsReviewers > 0 || count(["SUBMITTED"]) > 0) && (
+            <div className="space-y-2">
+              {callOpen && (
+                <p className="text-muted-foreground text-xs">
+                  Matching now, before the close, stops authors editing their papers.
+                </p>
+              )}
+              <RunMatchingForm conferenceId={id} />
+            </div>
+          )}
+          {underReview > 0 && (
+            <div className="border-border space-y-2 border-t pt-4">
+              <p className="text-sm">
+                {conference.reviewersNotifiedAt
+                  ? `Reviewers were last emailed on ${formatDate(conference.reviewersNotifiedAt)}.`
+                  : "Reviewers have been matched but not emailed yet. Email them to start the review."}
+              </p>
+              <NotifyReviewersForm
+                conferenceId={id}
+                notifiedBefore={conference.reviewersNotifiedAt !== null}
+              />
+            </div>
+          )}
+        </section>
+      </div>
 
       <nav aria-label="Sections" className="flex gap-1.5 overflow-x-auto pb-1">
         {(Object.keys(TABS) as Tab[]).map((key) => (
@@ -348,6 +445,57 @@ export default async function ConferencePage({
         </section>
       )}
 
+      {tab === "participants" && (
+        <section aria-label="Participants" className="space-y-4">
+          {participants.length === 0 ? (
+            <p className="border-border text-muted-foreground rounded-2xl border border-dashed px-6 py-14 text-center text-sm">
+              Nobody has joined yet. Share the private signup link above with your authors.
+            </p>
+          ) : (
+            <div className="glass overflow-x-auto rounded-2xl">
+              <table className="w-full min-w-[40rem] text-sm">
+                <caption className="sr-only">Everyone who joined this conference</caption>
+                <thead>
+                  <tr className="text-muted-foreground border-border border-b text-left">
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      Participant
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Joined
+                    </th>
+                    {["Papers", "Reviews assigned", "Reviews done"].map((heading) => (
+                      <th key={heading} scope="col" className="px-4 py-3 text-right font-medium">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-border divide-y">
+                  {participants.map((person) => (
+                    <tr key={person.id}>
+                      <th scope="row" className="px-5 py-3 text-left font-normal">
+                        <span className="block font-medium">{person.name}</span>
+                        <span className="text-muted-foreground block">
+                          {person.email}
+                          {person.institution ? ` · ${person.institution}` : ""}
+                          {person.confirmed ? "" : " · email not confirmed"}
+                        </span>
+                      </th>
+                      <td className="px-4 py-3 whitespace-nowrap">{formatDate(person.joinedAt)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{person.papers}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        {person.reviewsAssigned}
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums">{person.reviewsDone}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       {tab === "reviewers" && report && (
         <section aria-label="Reviewer progress" className="space-y-4">
           {report.reviewers.length === 0 ? (
@@ -411,7 +559,7 @@ export default async function ConferencePage({
                     : `${report.summary.acceptanceRate}%`,
               },
               {
-                label: "Average score (of 5)",
+                label: "Average score (of 3)",
                 value: report.summary.averageScore ?? "—",
               },
             ]}

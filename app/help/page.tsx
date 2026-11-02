@@ -1,22 +1,44 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ContactForm } from "@/app/help/contact-form";
 import { Backdrop } from "@/components/backdrop";
-import { Brand } from "@/components/brand";
 import { RoleArea } from "@/components/role-area";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { getCurrentSession } from "@/lib/auth/guards";
 
 export const metadata: Metadata = { title: "Help" };
 
 const QUESTIONS: Array<{ group: string; items: Array<[string, string]> }> = [
   {
+    group: "Running a conference",
+    items: [
+      [
+        "How do I put my conference on Acadex?",
+        "Create an organiser account from the home page, then request your conference with its dates and the number of papers you expect. We email you an invoice at once; when it is paid we approve the conference.",
+      ],
+      [
+        "How do authors join?",
+        "Once your conference is approved, its page shows a private signup link. Share it with your authors. Only people who join through it can submit papers to your conference. You can replace the link at any time; people who already joined stay joined.",
+      ],
+      [
+        "Who reviews the papers?",
+        "Your participants do. When the call closes, each paper is given to two people who submitted to the same conference, never to its own author, with workloads kept even. Same-discipline reviewers and other institutions are preferred where possible.",
+      ],
+      [
+        "How do reviewers know they have papers to review?",
+        "Press “Notify reviewers” on your conference page. Everyone with a review waiting gets an email; press it again later to send a reminder. Reviewers are also reminded automatically 7, 3 and 1 days before reviews are due.",
+      ],
+      [
+        "Who decides which papers are accepted?",
+        "You do. You are emailed as each review is finished. Each paper shows its scores, feedback and justifications side by side, and you accept or reject it. You can download everything as an Excel or CSV file.",
+      ],
+    ],
+  },
+  {
     group: "Submitting a paper",
     items: [
       [
         "How do I submit a paper?",
-        "Sign up as a submitter, then choose a conference under “Open calls for papers” on your papers page. Fill in the details, attach the full paper as a PDF or Word file, confirm the declaration and submit.",
+        "Open the signup link your conference organiser sent you and create an account (or sign in). The conference then appears on your papers page: fill in the details, attach your paper as a PDF or Word file, and submit.",
       ],
       [
         "Can I change my paper after submitting it?",
@@ -28,7 +50,7 @@ const QUESTIONS: Array<{ group: string; items: Array<[string, string]> }> = [
       ],
       [
         "When will I hear back?",
-        "We email you when the organisers decide. You can then read every reviewer’s score and comments, and download any marked-up copies. Reviewers stay anonymous.",
+        "We email you when the organisers decide. You can then read every reviewer’s score, feedback and justification, and download any marked-up copies. Reviewers stay anonymous.",
       ],
     ],
   },
@@ -36,30 +58,20 @@ const QUESTIONS: Array<{ group: string; items: Array<[string, string]> }> = [
     group: "Reviewing",
     items: [
       [
-        "How are papers given to me?",
-        "Automatically, by the disciplines on your profile. You are never given your own paper, a paper from your own institution, or more papers than the conference allows.",
+        "Why have I been given papers to review?",
+        "Everyone who submits to a conference also reviews for it. After the call closes you are given other participants’ papers, never your own.",
+      ],
+      [
+        "How do I score a paper?",
+        "Write your feedback for the authors, then choose a score: 3 to fully accept the paper for the conference, 2 to partially accept it, or 1 to reject it. Add a brief justification for the score. You can also upload a marked-up copy.",
       ],
       [
         "What if I cannot review a paper?",
-        "Open it and choose “I cannot review this paper”. If you know the authors, tick the conflict of interest box. The paper goes to another reviewer straight away.",
+        "Open it and choose “I cannot review this paper”. If you know the authors, tick the conflict of interest box. The paper goes to another participant straight away.",
       ],
       [
         "Can I change my review after sending it?",
         "No. Save it as a draft while you work, and send it only when it is finished.",
-      ],
-      ["Will I be reminded?", "Yes: seven days, three days and one day before your review is due."],
-    ],
-  },
-  {
-    group: "Running a conference",
-    items: [
-      [
-        "How do I put my conference on the platform?",
-        "Contact us with your dates and the topics you want to accept. We set the conference up and invite you as its organiser.",
-      ],
-      [
-        "Who decides which papers are accepted?",
-        "You do. When the reviews are in, each paper shows its scores and recommendations, and you accept or reject it. If reviewers disagree, another reviewer is added first.",
       ],
     ],
   },
@@ -93,21 +105,13 @@ export default async function HelpPage() {
         ))}
       </div>
 
-      <section
-        id="contact"
-        aria-labelledby="contact-heading"
-        className="glass scroll-mt-24 space-y-5 rounded-3xl p-6 sm:p-8"
-      >
-        <div className="space-y-1">
-          <h2 id="contact-heading" className="font-heading text-2xl font-medium">
-            Contact us
-          </h2>
-          <p className="text-muted-foreground">
-            Did not find your answer? Send us a message and we will reply by email.
-          </p>
-        </div>
-        <ContactForm name={session?.user.name ?? ""} email={session?.user.email ?? ""} />
-      </section>
+      <p className="glass rounded-2xl p-6 leading-relaxed">
+        Did not find your answer?{" "}
+        <Link href="/contact" className="text-mark font-medium underline-offset-4 hover:underline">
+          Contact us
+        </Link>{" "}
+        and we will reply by email.
+      </p>
     </>
   );
 
@@ -116,7 +120,7 @@ export default async function HelpPage() {
       <RoleArea
         user={session.user}
         title="Help"
-        description="Answers to common questions, and a way to reach us."
+        description="Answers to common questions."
         current="/help"
       >
         {body}
@@ -127,26 +131,15 @@ export default async function HelpPage() {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
       <Backdrop />
-      <header className="sticky top-3 z-40 px-3 sm:top-4 sm:px-6">
-        <div className="glass glass-strong mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 rounded-2xl px-4 sm:px-5">
-          <Brand />
-          <nav className="flex items-center gap-2">
-            <ThemeToggle className="mr-1" />
-            <Button asChild variant="ghost" size="lg">
-              <Link href="/login">Sign in</Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader width="max-w-4xl" />
       <main className="page-enter mx-auto w-full max-w-4xl flex-1 space-y-10 px-4 py-12 sm:px-6 sm:py-16">
         <div className="space-y-2">
           <h1 className="font-heading text-4xl font-medium tracking-tight">Help</h1>
-          <p className="text-muted-foreground text-lg">
-            Answers to common questions, and a way to reach us.
-          </p>
+          <p className="text-muted-foreground text-lg">Answers to common questions.</p>
         </div>
         {body}
       </main>
+      <SiteFooter width="max-w-4xl" />
     </div>
   );
 }

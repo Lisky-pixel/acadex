@@ -102,6 +102,32 @@ export const toSubmitter = {
 // ── To the reviewer ────────────────────────────────────────────────────────
 
 export const toReviewer = {
+  papersWaiting: (input: {
+    conferenceName: string;
+    count: number;
+    dueOn: string;
+    reminder: boolean;
+  }) =>
+    message("ASSIGNMENT_RECEIVED", {
+      title: input.reminder
+        ? "A reminder: papers are waiting for your review"
+        : input.count === 1
+          ? "A paper is waiting for your review"
+          : `${input.count} papers are waiting for your review`,
+      body: `${input.count} ${input.count === 1 ? "paper" : "papers"} in ${input.conferenceName}, due by ${input.dueOn}.`,
+      linkPath: "/reviewer",
+      subject: input.reminder
+        ? `Reminder: your reviews for ${input.conferenceName}`
+        : `Your papers to review for ${input.conferenceName}`,
+      paragraphs: [
+        input.reminder
+          ? `This is a reminder that you still have ${input.count} ${input.count === 1 ? "paper" : "papers"} to review for ${input.conferenceName}.`
+          : `The submission period for ${input.conferenceName} has closed, and you have been given ${input.count} ${input.count === 1 ? "paper" : "papers"} to review by your fellow participants.`,
+        `Please sign in, read each paper, and give your feedback, a score and a short justification by ${input.dueOn}. Authors will not know who reviewed their work.`,
+      ],
+      cta: "Open your reviews",
+    }),
+
   assignmentReceived: (s: SubmissionRef, dueAt: string) =>
     message("ASSIGNMENT_RECEIVED", {
       title: "A paper to review",
@@ -144,6 +170,38 @@ export const toReviewer = {
 // ── To organisers ──────────────────────────────────────────────────────────
 
 export const toOrganiser = {
+  reviewersMatched: (input: {
+    conferenceId: string;
+    conferenceName: string;
+    papers: number;
+    alreadyNotified: boolean;
+  }) =>
+    message("REVIEWERS_MATCHED", {
+      title: "Reviewers have been matched",
+      body: `${input.papers} ${input.papers === 1 ? "paper" : "papers"} in ${input.conferenceName} now have reviewers.`,
+      linkPath: `/organiser/conferences/${input.conferenceId}`,
+      subject: `Reviewers matched for ${input.conferenceName}`,
+      paragraphs: [
+        `The call for papers for ${input.conferenceName} has closed, and every paper has been given to two participants to review.`,
+        input.alreadyNotified
+          ? "Reviewers you have already notified were emailed about their new papers."
+          : "When you are ready, press “Notify reviewers” on the conference page to email everyone their papers.",
+      ],
+      cta: "Open the conference",
+    }),
+
+  reviewSubmitted: (s: SubmissionRef, done: number, of: number) =>
+    message("REVIEW_SUBMITTED", {
+      title: "A review is in",
+      body: `${done} of ${of} reviews of ${s.reference} are in.`,
+      linkPath: organiserPath(s),
+      subject: `Review received: ${s.reference} (${done} of ${of})`,
+      paragraphs: [
+        `A reviewer has finished their review of “${s.title}” (${s.reference}). ${done} of ${of} reviews are in.`,
+      ],
+      cta: "Read the review",
+    }),
+
   needsReviewers: (s: SubmissionRef, missing: number) =>
     message("NEEDS_REVIEWERS", {
       title: "A paper needs reviewers",
@@ -247,7 +305,12 @@ export const toRequester = {
       cta: "View the invoice",
     }),
 
-  approved: (input: { conferenceId: string; conferenceName: string; opensOn: string }) =>
+  approved: (input: {
+    conferenceId: string;
+    conferenceName: string;
+    opensOn: string;
+    joinUrl: string;
+  }) =>
     message("CONFERENCE_DECIDED", {
       title: "Your conference is approved",
       body: `${input.conferenceName} is approved. The call for papers opens on ${input.opensOn}.`,
@@ -255,7 +318,9 @@ export const toRequester = {
       subject: `Approved: ${input.conferenceName}`,
       paragraphs: [
         `Good news: ${input.conferenceName} has been approved.`,
-        `Its call for papers opens on ${input.opensOn}. From then, authors can submit, and you can follow every paper from your conference page.`,
+        `Its call for papers opens on ${input.opensOn}. Share this private signup link with the people you want to submit; only they can join, submit a paper and review each other’s papers:`,
+        input.joinUrl,
+        "You can find the link again, and follow every paper, on your conference page.",
       ],
       cta: "Open your conference",
     }),

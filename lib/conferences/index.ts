@@ -13,6 +13,7 @@ import { LIVE_ASSIGNMENT, settleReviews } from "@/lib/matching";
 import { dueDateFor, sharesInstitution } from "@/lib/matching/select";
 import { type Notice, queueNotices } from "@/lib/notifications";
 import { toOrganiser, toReviewer } from "@/lib/notifications/messages";
+import { newJoinToken } from "@/lib/participants";
 import { previewOf } from "@/lib/reviews/preview";
 import { storage } from "@/lib/storage";
 import { transition, type TransitionFailure } from "@/lib/workflow/state-machine";
@@ -71,6 +72,14 @@ export function findConferencesFor(user: SessionUser): Promise<ConferenceListRec
 
 const DETAIL_SELECT = {
   ...LIST_SELECT,
+  joinToken: true,
+  reviewersNotifiedAt: true,
+  _count: {
+    select: {
+      submissions: { where: { status: { notIn: ["DRAFT", "WITHDRAWN"] } } },
+      participants: true,
+    },
+  },
   slug: true,
   description: true,
   reviewersPerPaper: true,
@@ -119,7 +128,7 @@ export async function createConference(
 ): Promise<{ id: string }> {
   return db.$transaction(async (tx) => {
     const conference = await tx.conference.create({
-      data: { ...input, slug: await uniqueSlug(tx, input.name) },
+      data: { ...input, slug: await uniqueSlug(tx, input.name), joinToken: newJoinToken() },
       select: { id: true },
     });
     await tx.activityLog.create({
@@ -347,7 +356,7 @@ const PAPER_ROW_SELECT = {
       status: true,
       isTiebreaker: true,
       dueAt: true,
-      review: { select: { score: true, recommend: true, status: true } },
+      review: { select: { score: true, status: true } },
     },
   },
 } satisfies Prisma.SubmissionSelect;
@@ -443,7 +452,7 @@ const PAPER_DETAIL_SELECT = {
         select: {
           id: true,
           score: true,
-          recommend: true,
+          justification: true,
           comments: true,
           status: true,
           submittedAt: true,
@@ -527,16 +536,23 @@ export async function findReviewerOptions(conferenceId: string, paperId: string)
       assignments: { select: { reviewerId: true } },
     },
   });
+  // The conference's own participants who have a paper in it, except the author.
   const [reviewers, loads] = await Promise.all([
     db.user.findMany({
-      where: { role: "REVIEWER", status: "ACTIVE", id: { not: paper.authorId } },
+      where: {
+        status: "ACTIVE",
+        id: { not: paper.authorId },
+        participating: { some: { conferenceId } },
+        submissions: { some: { conferenceId, status: { notIn: ["DRAFT", "WITHDRAWN"] } } },
+      },
       orderBy: { name: "asc" },
       select: {
         id: true,
         name: true,
         institution: true,
-        reviewerProfile: {
-          select: { academicRank: true, disciplines: { select: { id: true, name: true } } },
+        submissions: {
+          where: { conferenceId, status: { notIn: ["DRAFT", "WITHDRAWN"] } },
+          select: { discipline: { select: { id: true, name: true } } },
         },
       },
     }),
@@ -552,12 +568,14 @@ export async function findReviewerOptions(conferenceId: string, paperId: string)
   return reviewers
     .filter((reviewer) => !alreadyAsked.has(reviewer.id))
     .map((reviewer) => {
-      const disciplines = reviewer.reviewerProfile?.disciplines ?? [];
+      const disciplines = reviewer.submissions
+        .map((submission) => submission.discipline)
+        .filter((discipline): discipline is { id: string; name: string } => discipline !== null);
       return {
         id: reviewer.id,
         name: reviewer.name,
         institution: reviewer.institution,
-        rank: reviewer.reviewerProfile?.academicRank ?? null,
+        rank: null,
         disciplines: disciplines.map((discipline) => discipline.name),
         matchesDiscipline:
           paper.disciplineId === null ||
@@ -571,9 +589,9 @@ export async function findReviewerOptions(conferenceId: string, paperId: string)
     })
     .sort(
       (a, b) =>
+        a.load - b.load ||
         Number(b.matchesDiscipline) - Number(a.matchesDiscipline) ||
-        Number(a.conflict) - Number(b.conflict) ||
-        a.load - b.load,
+        Number(a.conflict) - Number(b.conflict),
     );
 }
 
@@ -600,7 +618,7 @@ export async function assignManually(
       title: true,
       status: true,
       authorId: true,
-      conference: { select: { reviewDeadline: true } },
+      conference: { select: { reviewDeadline: true, reviewersNotifiedAt: true } },
     },
   });
   if (!paper) return { ok: false, reason: "not_found" };
@@ -608,16 +626,26 @@ export async function assignManually(
     return { ok: false, reason: "not_assignable" };
   }
   if (reviewerId === paper.authorId) return { ok: false, reason: "not_a_reviewer" };
+  // Only the conference's own participants review its papers.
   const reviewer = await db.user.count({
-    where: { id: reviewerId, role: "REVIEWER", status: "ACTIVE" },
+    where: { id: reviewerId, status: "ACTIVE", participating: { some: { conferenceId } } },
   });
   if (reviewer !== 1) return { ok: false, reason: "not_a_reviewer" };
 
   try {
     await db.$transaction(async (tx) => {
       const dueAt = dueDateFor(paper.conference.reviewDeadline);
+      const notifyNow = paper.conference.reviewersNotifiedAt !== null;
       const assignment = await tx.assignment.create({
-        data: { submissionId: paperId, reviewerId, assignedById: organiser.id, dueAt },
+        data: {
+          submissionId: paperId,
+          reviewerId,
+          assignedById: organiser.id,
+          dueAt,
+          // Emailed now if reviewers have already been notified; otherwise
+          // with everyone else, when the organiser presses Notify reviewers.
+          notifiedAt: notifyNow ? new Date() : null,
+        },
         select: { id: true },
       });
       await tx.activityLog.create({
@@ -630,16 +658,18 @@ export async function assignManually(
           metadata: { assignmentId: assignment.id, reviewerId, automatic: false },
         },
       });
-      await queueNotices(tx, [
-        {
-          userId: reviewerId,
-          submissionId: paperId,
-          message: toReviewer.assignmentReceived(
-            { id: paper.id, reference: paper.reference, title: paper.title, conferenceId },
-            formatDate(dueAt),
-          ),
-        },
-      ]);
+      if (notifyNow) {
+        await queueNotices(tx, [
+          {
+            userId: reviewerId,
+            submissionId: paperId,
+            message: toReviewer.assignmentReceived(
+              { id: paper.id, reference: paper.reference, title: paper.title, conferenceId },
+              formatDate(dueAt),
+            ),
+          },
+        ]);
+      }
       if (paper.status !== "UNDER_REVIEW") {
         const moved = await transition({
           submissionId: paperId,

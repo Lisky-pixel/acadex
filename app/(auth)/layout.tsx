@@ -1,4 +1,4 @@
-import { EyeOff, ListChecks, Route } from "lucide-react";
+import { EyeOff, Link2, Route } from "lucide-react";
 import type { Metadata } from "next";
 import { Backdrop } from "@/components/backdrop";
 import { Brand } from "@/components/brand";
@@ -18,14 +18,14 @@ const PROMISES = [
     body: "Authors and reviewers never learn who the other is, so reviews can be honest.",
   },
   {
-    icon: ListChecks,
-    title: "Matched by discipline",
-    body: "Papers go to reviewers who know the field, never to their own institution.",
+    icon: Link2,
+    title: "Your own private call",
+    body: "Authors join through your conference’s link, submit, and review each other’s papers.",
   },
   {
     icon: Route,
     title: "Nothing gets lost",
-    body: "Every paper has a reference number and a status you can check at any time.",
+    body: "Live progress, an email as each review is finished, and every paper’s status at a glance.",
   },
 ];
 
@@ -46,7 +46,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             className="bg-panel-mark/15 absolute -right-24 -bottom-32 -z-10 size-96 rounded-full blur-3xl"
           />
 
-          <Brand className="text-2xl" onPanel />
+          <Brand onPanel />
 
           <div className="max-w-md space-y-9">
             <h2 className="font-heading text-4xl leading-[1.1] font-medium tracking-tight text-balance xl:text-5xl">
@@ -72,9 +72,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             </ul>
           </div>
 
-          <p className="text-panel-muted text-sm">
-            For organisers, authors and reviewers, in every discipline.
-          </p>
+          <p className="text-panel-muted text-sm">Acadex · peer review in every discipline.</p>
         </div>
       </aside>
 

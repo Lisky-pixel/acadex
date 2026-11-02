@@ -12,7 +12,9 @@ import { db } from "@/lib/db";
 import { kickEmailDispatch } from "@/lib/email/outbox";
 import { formatDate } from "@/lib/format";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { env } from "@/lib/env";
 import { queueNotices } from "@/lib/notifications";
+import { newJoinToken } from "@/lib/participants";
 import { toAdministrators, toRequester } from "@/lib/notifications/messages";
 
 /**
@@ -224,11 +226,12 @@ async function decideRequest(
     });
     if (!conference) return { ok: false, reason: "not_found" } as const;
 
+    const joinToken = newJoinToken();
     // The status is part of the WHERE, so two administrators cannot both decide.
     const { count } = await tx.conference.updateMany({
       where: { id: conferenceId, status: "PENDING" },
       data: approve
-        ? { status: "ACTIVE", approvedAt: new Date() }
+        ? { status: "ACTIVE", approvedAt: new Date(), joinToken }
         : { status: "DECLINED", declineReason: reason },
     });
     if (count !== 1) return { ok: false, reason: "not_pending" } as const;
@@ -262,6 +265,7 @@ async function decideRequest(
           opensOn: formatDate(
             conference.submissionsOpenAt > new Date() ? conference.submissionsOpenAt : new Date(),
           ),
+          joinUrl: `${env.APP_URL}/join/${joinToken}`,
         })
       : toRequester.declined({ conferenceId, conferenceName: conference.name, reason });
     await queueNotices(

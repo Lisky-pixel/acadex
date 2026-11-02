@@ -8,18 +8,21 @@
  *                            needs DEMO_PASSWORD, and uses .invalid addresses
  *                            so nothing is ever emailed to them
  *
- * The demo papers are driven through the real workflow — submitted, matched,
- * reviewed and decided by the same functions the pages call — so every row
- * is one the application could have produced itself.
+ * The demo is driven through the real workflow — participants join by the
+ * conference's private link, submit, are matched to review each other's
+ * papers, review and are decided on by the same functions the pages call —
+ * so every row is one the application could have produced itself.
  */
 
 import { randomUUID } from "node:crypto";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { hashPassword } from "@/lib/auth/password";
+import { requestConference } from "@/lib/billing";
 import { decide } from "@/lib/conferences";
 import { db } from "@/lib/db";
 import { dispatchQueuedEmails } from "@/lib/email/outbox";
-import { runMatching } from "@/lib/matching";
+import { notifyReviewers, runMatching } from "@/lib/matching";
+import { joinByToken, newJoinToken } from "@/lib/participants";
 import { acceptAssignment, declineAssignment, saveReview, submitReview } from "@/lib/reviews";
 import { storage } from "@/lib/storage";
 import { confirmUpload, createDraft, submitPaper } from "@/lib/submissions";
@@ -69,128 +72,57 @@ async function seedDisciplines() {
 
 // ── Accounts ───────────────────────────────────────────────────────────────
 
-type AccountSeed = {
-  key: string;
-  name: string;
-  role: Role;
-  institution: string;
-  reviewer?: { rank: string; years: number; expertise: string; disciplines: string[] };
-};
+type AccountSeed = { key: string; name: string; role: Role; institution: string };
 
+/**
+ * Participants are ordinary accounts (USER): they submit to the conferences
+ * they joined and review other participants' papers there.
+ */
 const ACCOUNTS: AccountSeed[] = [
-  { key: "admin", name: "Ada Admin", role: "ADMIN", institution: "Academic Peer Review" },
+  { key: "admin", name: "Ada Admin", role: "ADMIN", institution: "Acadex" },
   {
     key: "organiser",
     name: "Olu Organiser",
     role: "ORGANISER",
     institution: "African Research Network",
   },
+  { key: "participant1", name: "Uche Eze", role: "USER", institution: "University of Lagos" },
+  { key: "participant2", name: "Grace Atieno", role: "USER", institution: "Makerere University" },
   {
-    key: "reviewer1",
-    name: "Dr Rita Mensah",
-    role: "REVIEWER",
-    institution: "University of Ghana",
-    reviewer: {
-      rank: "Senior Lecturer",
-      years: 12,
-      expertise: "Maternal and child health, health systems",
-      disciplines: ["Public Health", "Health Sciences and Medicine"],
-    },
+    key: "participant3",
+    name: "Yaw Boateng",
+    role: "USER",
+    institution: "University of Cape Coast",
   },
+  { key: "participant4", name: "Dr Rita Mensah", role: "USER", institution: "University of Ghana" },
   {
-    key: "reviewer2",
-    name: "Prof. Raj Okonkwo",
-    role: "REVIEWER",
-    institution: "University of Nigeria, Nsukka",
-    reviewer: {
-      rank: "Professor",
-      years: 25,
-      expertise: "Epidemiology, infectious disease modelling",
-      disciplines: ["Public Health", "Mathematics and Statistics"],
-    },
-  },
-  {
-    key: "reviewer3",
+    key: "participant5",
     name: "Dr Wanjiru Kamau",
-    role: "REVIEWER",
+    role: "USER",
     institution: "University of Nairobi",
-    reviewer: {
-      rank: "Associate Professor",
-      years: 15,
-      expertise: "Health economics, financing of primary care",
-      disciplines: ["Public Health", "Economics"],
-    },
   },
   {
-    key: "reviewer4",
+    key: "participant6",
     name: "Dr Thabo Nkosi",
-    role: "REVIEWER",
+    role: "USER",
     institution: "University of Cape Town",
-    reviewer: {
-      rank: "Senior Lecturer",
-      years: 9,
-      expertise: "Nursing workforce, midwifery education",
-      disciplines: ["Nursing and Midwifery", "Health Sciences and Medicine", "Public Health"],
-    },
   },
   {
-    key: "reviewer5",
-    name: "Dr Amina Bello",
-    role: "REVIEWER",
-    institution: "Ahmadu Bello University",
-    reviewer: {
-      rank: "Lecturer",
-      years: 6,
-      expertise: "Climate adaptation, smallholder agriculture",
-      disciplines: ["Environmental Science", "Agriculture and Food Science", "Public Health"],
-    },
-  },
-  {
-    key: "reviewer6",
-    name: "Dr Kofi Asante",
-    role: "REVIEWER",
-    institution: "Kwame Nkrumah University of Science and Technology",
-    reviewer: {
-      rank: "Senior Lecturer",
-      years: 11,
-      expertise: "Development economics, mobile money, fintech",
-      disciplines: ["Economics", "Business and Management", "Agriculture and Food Science"],
-    },
-  },
-  {
-    key: "reviewer7",
+    key: "participant7",
     name: "Dr Fatou Diop",
-    role: "REVIEWER",
+    role: "USER",
     institution: "Université Cheikh Anta Diop",
-    reviewer: {
-      rank: "Associate Professor",
-      years: 14,
-      expertise: "Event tourism, destination management",
-      disciplines: ["Tourism, Hospitality and Events", "Business and Management", "Economics"],
-    },
   },
   {
-    key: "reviewer8",
-    name: "Dr Samuel Tadesse",
-    role: "REVIEWER",
-    institution: "Addis Ababa University",
-    reviewer: {
-      rank: "Assistant Lecturer",
-      years: 4,
-      expertise: "Renewable energy systems, rural electrification",
-      disciplines: ["Engineering", "Environmental Science", "Public Health"],
-    },
+    key: "participant8",
+    name: "Dr Kofi Asante",
+    role: "USER",
+    institution: "Kwame Nkrumah University of Science and Technology",
   },
-  { key: "user1", name: "Uche Eze", role: "USER", institution: "University of Lagos" },
-  { key: "user2", name: "Grace Atieno", role: "USER", institution: "Makerere University" },
-  { key: "user3", name: "Yaw Boateng", role: "USER", institution: "University of Cape Coast" },
 ];
 
 async function seedAccounts(domain: string, password: string): Promise<Map<string, SessionUser>> {
   const passwordHash = await hashPassword(password);
-  const disciplines = new Map(
-    (await db.discipline.findMany({ select: { id: true, name: true } })).map((d) => [d.name, d.id]),
-  );
   const users = new Map<string, SessionUser>();
 
   for (const account of ACCOUNTS) {
@@ -208,19 +140,6 @@ async function seedAccounts(domain: string, password: string): Promise<Map<strin
       },
       select: { id: true, email: true, name: true, role: true },
     });
-    if (account.reviewer) {
-      const connect = account.reviewer.disciplines.map((name) => ({ id: disciplines.get(name)! }));
-      const profile = {
-        academicRank: account.reviewer.rank,
-        yearsExperience: account.reviewer.years,
-        expertise: account.reviewer.expertise,
-      };
-      await db.reviewerProfile.upsert({
-        where: { userId: user.id },
-        create: { userId: user.id, ...profile, disciplines: { connect } },
-        update: { ...profile, disciplines: { set: connect } },
-      });
-    }
     users.set(account.key, { ...user, role: user.role as Role, status: "ACTIVE" });
   }
   console.log(`  accounts           ${ACCOUNTS.length}`);
@@ -266,7 +185,7 @@ async function paperPdf(title: string, abstract: string): Promise<Uint8Array> {
   page.drawText("1. Introduction", { x: 58, y, size: 12, font: bold });
   y -= 20;
   const body =
-    "This document is a demonstration paper created for Academic Peer Review. The full text of a real submission would appear here, with its methods, results and discussion. Author names have been removed for blind review.";
+    "This document is a demonstration paper created for Acadex. The full text of a real submission would appear here, with its methods, results and discussion. Author names have been removed for blind review.";
   for (const line of wrap(body, 11.5, 480)) {
     page.drawText(line, { x: 58, y, size: 11.5, font });
     y -= 16;
@@ -332,15 +251,23 @@ async function reviewersOf(users: Map<string, SessionUser>, paperId: string) {
   return assignments.map((assignment) => byId.get(assignment.reviewerId)!);
 }
 
+/** Joins every listed participant to a conference through its private link. */
+async function join(users: Map<string, SessionUser>, token: string, keys: string[]) {
+  for (const key of keys) {
+    const joined = await joinByToken(users.get(key)!.id, token);
+    if (!joined.ok) throw new Error(`${key} could not join: ${joined.reason}`);
+  }
+}
+
 async function review(
   reviewer: SessionUser,
   paperId: string,
-  score: number,
-  recommend: boolean,
+  score: 1 | 2 | 3,
+  justification: string,
   comments: string,
 ) {
   await acceptAssignment(reviewer, paperId);
-  const saved = await saveReview(reviewer, paperId, { score, recommend, comments });
+  const saved = await saveReview(reviewer, paperId, { score, justification, comments });
   if (!saved.ok) throw new Error(`Could not save a review: ${saved.reason}`);
   const sent = await submitReview(reviewer, paperId);
   if (!sent.ok) throw new Error(`Could not submit a review: ${sent.reason}`);
@@ -360,7 +287,7 @@ const HEALTH_TOPICS = [
 
 const HEALTH_PAPERS: PaperSeed[] = [
   {
-    submitter: "user1",
+    submitter: "participant1",
     title: "Antenatal care attendance and birth outcomes in peri-urban Lagos: a cohort study",
     authors: "U. Eze, B. Adeyemi, C. Okafor",
     topic: "Maternal and child health",
@@ -370,7 +297,7 @@ const HEALTH_PAPERS: PaperSeed[] = [
       "We followed 1,240 pregnant women attending primary health centres in peri-urban Lagos to examine how the number and timing of antenatal visits relate to birth outcomes. Women who attended four or more visits had lower odds of low birth weight and preterm delivery after adjusting for age, parity and household income. Late first attendance, after twenty weeks, remained common and was associated with distance to the facility. We discuss practical steps for community outreach that could move first visits earlier.",
   },
   {
-    submitter: "user2",
+    submitter: "participant2",
     title: "Community health workers and malaria case management in rural Uganda",
     authors: "G. Atieno, P. Ssemanda",
     topic: "Infectious diseases",
@@ -380,7 +307,7 @@ const HEALTH_PAPERS: PaperSeed[] = [
       "Through forty in-depth interviews with community health workers and district supervisors in two rural districts of Uganda, this study explores how malaria case management works in practice. Workers described stock-outs of rapid tests, long walking distances and irregular supervision as the main barriers, and peer support groups as an unexpected strength. We propose a supervision model that builds on these groups and reduces the burden of monthly reporting.",
   },
   {
-    submitter: "user3",
+    submitter: "participant3",
     title: "Out-of-pocket spending under Ghana's National Health Insurance Scheme",
     authors: "Y. Boateng, A. Owusu, E. Darko",
     topic: "Health financing",
@@ -390,9 +317,9 @@ const HEALTH_PAPERS: PaperSeed[] = [
       "Using three rounds of the Ghana Living Standards Survey, we estimate how much insured households still pay out of pocket for outpatient care. Despite enrolment, medicines and diagnostics outside the benefits package account for most spending, and the poorest quintile faces catastrophic expenditure at twice the rate of the richest. We model the cost of extending coverage to the most frequently purchased medicines.",
   },
   {
-    submitter: "user1",
+    submitter: "participant4",
     title: "Retaining midwives in northern Nigeria: what makes them stay?",
-    authors: "U. Eze, H. Musa",
+    authors: "R. Mensah, H. Musa",
     topic: "Health workforce",
     discipline: "Nursing and Midwifery",
     type: "QUALITATIVE",
@@ -400,9 +327,9 @@ const HEALTH_PAPERS: PaperSeed[] = [
       "Northern Nigeria loses a large share of newly qualified midwives within three years of posting. Drawing on focus groups with 62 midwives in Kano and Kaduna states, we identify housing, safety on night shifts and opportunities for further training as the strongest reasons to stay. Financial incentives mattered less than expected. The findings suggest low-cost changes that state health boards could make within existing budgets.",
   },
   {
-    submitter: "user2",
+    submitter: "participant5",
     title: "Mobile phone reminders and immunisation completion: a systematic review",
-    authors: "G. Atieno, J. Mwangi, L. Achieng",
+    authors: "W. Kamau, J. Mwangi, L. Achieng",
     topic: "Digital health",
     discipline: "Public Health",
     type: "REVIEW",
@@ -410,9 +337,9 @@ const HEALTH_PAPERS: PaperSeed[] = [
       "We systematically reviewed randomised and quasi-experimental studies from sub-Saharan Africa that used SMS or voice reminders to improve childhood immunisation completion. Eighteen studies met the inclusion criteria. Reminders increased completion of the full schedule by between four and nineteen percentage points, with larger effects where messages were in local languages and sent to more than one caregiver. Evidence on cost-effectiveness remains thin.",
   },
   {
-    submitter: "user3",
+    submitter: "participant6",
     title: "Heat waves and hospital admissions in Accra, 2010–2024",
-    authors: "Y. Boateng, K. Agyeman",
+    authors: "T. Nkosi, K. Agyeman",
     topic: "Climate and health",
     discipline: "Environmental Science",
     type: "QUANTITATIVE",
@@ -423,9 +350,9 @@ const HEALTH_PAPERS: PaperSeed[] = [
 
 const TOURISM_PAPERS: PaperSeed[] = [
   {
-    submitter: "user2",
+    submitter: "participant7",
     title: "Business events and the night-time economy of Kigali",
-    authors: "G. Atieno",
+    authors: "F. Diop",
     topic: "Business events and MICE",
     discipline: "Tourism, Hospitality and Events",
     type: "QUALITATIVE",
@@ -433,9 +360,9 @@ const TOURISM_PAPERS: PaperSeed[] = [
       "Kigali has positioned itself as a leading destination for international conferences. Through interviews with hoteliers, restaurant owners and event organisers, this paper examines how conference delegates contribute to the city's night-time economy and who benefits. Spending is concentrated in a small number of venues near the convention centre, and we suggest ways to spread it further.",
   },
   {
-    submitter: "user3",
+    submitter: "participant8",
     title: "Mobile money adoption among smallholder farmers in Northern Ghana",
-    authors: "Y. Boateng, S. Alhassan",
+    authors: "K. Asante, S. Alhassan",
     topic: "Digital finance",
     discipline: "Economics",
     type: "QUANTITATIVE",
@@ -458,14 +385,18 @@ async function seedDemo(domain: string, password: string) {
   const organiser = users.get("organiser")!;
 
   // A conference whose call has closed and whose reviews are under way. It is
-  // created open, so the papers can be submitted through the real rules, then
-  // its dates are moved into the past.
+  // created open, so participants can join and submit through the real rules,
+  // then its closing date is moved into the past.
+  const healthToken = newJoinToken();
   const health = await db.conference.create({
     data: {
       name: "West African Health Research Summit 2026",
       slug: "west-african-health-research-summit-2026",
+      status: "ACTIVE",
+      approvedAt: at(-35),
+      joinToken: healthToken,
       description:
-        "Research on health systems, disease and wellbeing in West Africa and beyond. Papers are reviewed double-blind by two reviewers.",
+        "Research on health systems, disease and wellbeing in West Africa and beyond. Every paper is reviewed double-blind by two other participants.",
       venue: "Accra International Conference Centre, Ghana",
       startsOn: at(40),
       endsOn: at(42),
@@ -482,6 +413,14 @@ async function seedDemo(domain: string, password: string) {
       organisers: { create: { userId: organiser.id } },
     },
   });
+  await join(users, healthToken, [
+    "participant1",
+    "participant2",
+    "participant3",
+    "participant4",
+    "participant5",
+    "participant6",
+  ]);
   const healthIds: string[] = [];
   for (const paper of HEALTH_PAPERS) healthIds.push(await submitDemoPaper(users, health.id, paper));
 
@@ -490,21 +429,22 @@ async function seedDemo(domain: string, password: string) {
     data: { submissionsCloseAt: at(-2) },
   });
   await runMatching(health.id, SYSTEM_ACTOR);
+  await notifyReviewers(health.id, organiser);
 
   // Paper 1: both reviews in and in agreement; accepted.
   const [a1, a2] = await reviewersOf(users, healthIds[0]!);
   await review(
     a1!,
     healthIds[0]!,
-    5,
-    true,
+    3,
+    "Sound design, a large cohort and conclusions that follow from the results.",
     "A clear and well-designed cohort study. The adjustment for income is convincing, and the discussion of distance to facilities is especially useful for policy. Consider adding a sensitivity analysis excluding women who moved during pregnancy.",
   );
   await review(
     a2!,
     healthIds[0]!,
-    4,
-    true,
+    3,
+    "An important question answered with strong data.",
     "Strong data and an important question. The methods section should state how gestational age was measured. The conclusions follow from the results.",
   );
   await decide(
@@ -515,47 +455,48 @@ async function seedDemo(domain: string, password: string) {
     "Congratulations. Please prepare a 15-minute oral presentation.",
   );
 
-  // Paper 2: both reviews in and in agreement; ready for a decision.
+  // Paper 2: both reviews in; ready for a decision.
   const [b1, b2] = await reviewersOf(users, healthIds[1]!);
   await review(
     b1!,
     healthIds[1]!,
-    4,
-    true,
+    3,
+    "Rich material, relevant to the conference, and a practical proposal.",
     "Rich qualitative material and a thoughtful proposal. The sampling of supervisors could be described in more detail, and quotations would benefit from indicating the district.",
   );
   await review(
     b2!,
     healthIds[1]!,
-    4,
-    true,
+    2,
+    "Worth presenting, but the most original finding needs more space.",
     "Well written and relevant. The discussion of peer support groups is the most original part and deserves more space.",
   );
 
-  // Paper 3: the reviews disagree, so a tie-breaker has been added.
+  // Paper 3: the reviewers disagree. The organiser decides; there is no
+  // third reviewer.
   const [c1, c2] = await reviewersOf(users, healthIds[2]!);
   await review(
     c1!,
     healthIds[2]!,
-    5,
-    true,
+    3,
+    "Excellent use of survey data with clear policy implications.",
     "An excellent use of survey data with clear policy implications. The modelling of coverage extension is a real contribution.",
   );
   await review(
     c2!,
     healthIds[2]!,
-    2,
-    false,
+    1,
+    "Changes to the benefits package between rounds may explain the trend.",
     "The question is important, but the analysis does not account for changes in the benefits package between survey rounds, which could explain much of the trend. I would want to see this addressed before acceptance.",
   );
 
-  // Paper 4: only one reviewer works in its discipline, so it is one short.
+  // Paper 4: one review in, the other still being written.
   const [d1, d2] = await reviewersOf(users, healthIds[3]!);
   await review(
     d1!,
     healthIds[3]!,
-    3,
-    true,
+    2,
+    "Useful findings; a comparison with other regions would strengthen it.",
     "Useful findings for state health boards. The paper would be stronger with a short comparison to retention studies from other regions.",
   );
   if (d2) await acceptAssignment(d2, healthIds[3]!);
@@ -565,15 +506,15 @@ async function seedDemo(domain: string, password: string) {
   await review(
     e1!,
     healthIds[4]!,
-    2,
-    false,
+    1,
+    "The search misses several eligible studies and bias is not assessed.",
     "The review follows a recognised method, but several eligible studies from West Africa appear to be missing and the risk-of-bias assessment is not reported. Please broaden the search.",
   );
   await review(
     e2!,
     healthIds[4]!,
-    2,
-    false,
+    1,
+    "The conclusions go beyond what the pooled evidence supports.",
     "The conclusions go further than the pooled evidence allows. I encourage the authors to resubmit once the search is updated.",
   );
   await decide(
@@ -584,8 +525,8 @@ async function seedDemo(domain: string, password: string) {
     "Thank you for your submission. We hope the reviewers' comments help with a future version.",
   );
 
-  // Paper 6: one reviewer declined with a conflict of interest. Nobody else in
-  // that discipline is free, so the organisers are told it needs a reviewer.
+  // Paper 6: a reviewer declined with a conflict of interest; another
+  // participant was given it straight away.
   const [f1] = await reviewersOf(users, healthIds[5]!);
   if (f1) {
     await declineAssignment(f1, healthIds[5]!, {
@@ -594,11 +535,16 @@ async function seedDemo(domain: string, password: string) {
     });
   }
 
-  // A second conference with its call still open, for submitting live.
+  // A second conference with its call still open, for joining and submitting
+  // live. Participant 6 is in both conferences and has not submitted here yet.
+  const tourismToken = newJoinToken();
   const tourism = await db.conference.create({
     data: {
       name: "African Conference on Tourism, Events and Development 2026",
       slug: "african-conference-on-tourism-events-and-development-2026",
+      status: "ACTIVE",
+      approvedAt: at(-12),
+      joinToken: tourismToken,
       description:
         "The economics and management of tourism, hospitality and business events across the continent.",
       venue: "Kigali Convention Centre, Rwanda",
@@ -619,18 +565,20 @@ async function seedDemo(domain: string, password: string) {
         "Sustainable tourism",
       ],
       packageName: "Starter",
-      submissionLimit: 80,
+      submissionLimit: 50,
       organisers: { create: { userId: organiser.id } },
     },
   });
+  await join(users, tourismToken, ["participant6", "participant7", "participant8"]);
   for (const paper of TOURISM_PAPERS) await submitDemoPaper(users, tourism.id, paper);
 
+  // A paid conference for the first one, recorded the way an administrator would.
   await db.payment.create({
     data: {
       conferenceId: health.id,
-      amountMinor: 25_000_000,
-      currency: "NGN",
-      description: "Standard package, 2026 edition",
+      amountMinor: 2_500,
+      currency: "USD",
+      description: "Standard package (up to 200 papers)",
       reference: "TRF-88412",
       paidAt: at(-35),
       recordedById: admin.id,
@@ -639,7 +587,30 @@ async function seedDemo(domain: string, password: string) {
     },
   });
 
-  console.log("  demo conferences   2, with 8 papers at every stage");
+  // A request the administrator has not dealt with yet: invoice issued, unpaid.
+  await requestConference(
+    organiser,
+    {
+      name: "Pan-African Engineering Education Forum 2027",
+      description: "Teaching, curricula and industry partnerships in engineering education.",
+      venue: "Addis Ababa, Ethiopia",
+      startsOn: at(150),
+      endsOn: at(152),
+      submissionsOpenAt: at(20),
+      submissionsCloseAt: at(80),
+      reviewDeadline: at(110),
+      reviewersPerPaper: 2,
+      maxPapersPerReviewer: 3,
+      doubleBlind: true,
+      submissionFormat: "ABSTRACT_ONLY",
+      topics: ["Curriculum design", "Laboratories and practice", "Industry partnerships"],
+      packageName: null,
+      submissionLimit: null,
+    },
+    40,
+  );
+
+  console.log("  demo conferences   2 running, 1 waiting for approval; 8 papers at every stage");
   return users;
 }
 
@@ -655,7 +626,7 @@ async function main() {
     );
   }
 
-  console.log("Seeding Academic Peer Review…\n");
+  console.log("Seeding Acadex…\n");
   await seedDisciplines();
   if (referenceOnly) return;
 

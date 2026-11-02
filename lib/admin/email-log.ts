@@ -110,7 +110,7 @@ export function explainEmailError(error: string): string | null {
     return "Resend rejected the API key. Create a new key with sending access, put it in RESEND_API_KEY on Vercel, and redeploy.";
   }
   if (text.includes("422") || text.includes("invalid `from`") || text.includes("from")) {
-    return "EMAIL_FROM is not in a form Resend accepts. Use: Academic Peer Review <noreply@mail.yourdomain.com>, with no extra quotes in the Vercel setting.";
+    return "EMAIL_FROM is not in a form Resend accepts. Use: Acadex <noreply@mail.yourdomain.com>, with no extra quotes in the Vercel setting.";
   }
   if (text.includes("429") || text.includes("rate")) {
     return "Resend is rate limiting the account. Wait a minute and try again; the free plan has a daily limit too.";

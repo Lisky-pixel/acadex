@@ -3,19 +3,20 @@ import type { Role } from "@/lib/generated/prisma/client";
 export type NavItem = { href: string; label: string; current?: boolean };
 
 const NAV = {
+  // Participants: they submit papers and review each other's.
   USER: [
     { href: "/dashboard", label: "My papers" },
+    { href: "/reviewer", label: "Reviews" },
     { href: "/help", label: "Help" },
   ],
-  // Reviewers can submit papers of their own as well.
+  // Reviewer accounts from before conferences had participants.
   REVIEWER: [
-    { href: "/reviewer", label: "Reviews" },
     { href: "/dashboard", label: "My papers" },
+    { href: "/reviewer", label: "Reviews" },
     { href: "/help", label: "Help" },
   ],
   ORGANISER: [
     { href: "/organiser", label: "Conferences" },
-    { href: "/organiser/reviewers", label: "Reviewers" },
     { href: "/help", label: "Help" },
   ],
   ADMIN: [

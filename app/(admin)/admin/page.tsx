@@ -54,15 +54,15 @@ export default async function AdminHomePage() {
             value: conferences.reduce((sum, conference) => sum + conference.papers, 0),
           },
           {
-            label: "Reviewers",
+            label: "Organisers",
             icon: UserRoundCheck,
-            value: counts.reviewers,
-            href: "/admin/users?role=REVIEWER",
+            value: counts.organisers,
+            href: "/admin/users?role=ORGANISER",
           },
           {
-            label: "Submitters",
+            label: "Participants",
             icon: Users,
-            value: counts.submitters,
+            value: counts.participants,
             href: "/admin/users?role=USER",
           },
         ]}
