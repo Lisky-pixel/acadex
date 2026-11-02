@@ -3,8 +3,10 @@
 # Acadex (Academic Peer Review) — working context
 
 Peer review for academic conferences, branded **Acadex** with "Academic Peer
-Review" as its subtitle (formerly "ReviewFlow"; the repository folder still
-has that name). The owner's market is the academic conference sector in
+Review" as its subtitle (formerly "ReviewFlow"). Repository:
+github.com/Lisky-pixel/acadex. Local database user, password and bucket are
+still called `reviewflow`, as are the Docker volumes: renaming them would
+mean recreating the local data. The owner's market is the academic conference sector in
 emerging markets, part of the wider conference and events (MICE) industry.
 Competitors named by the owner: EventsAir, Four Waves. Peer review comes
 first; registration, tickets and programmes are not in scope.

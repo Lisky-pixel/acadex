@@ -5,7 +5,7 @@
   "description": "Peer review for academic conferences: calls for papers, automatic reviewer matching, blind review and decisions.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Lisky-pixel/Academic-Peer-Review.git"
+    "url": "https://github.com/Lisky-pixel/acadex.git"
   },
   "engines": {
     "node": ">=20.9"

@@ -2,7 +2,7 @@
 
 _Academic Peer Review_
 
-[![CI](https://github.com/Lisky-pixel/Academic-Peer-Review/actions/workflows/ci.yml/badge.svg)](https://github.com/Lisky-pixel/Academic-Peer-Review/actions/workflows/ci.yml)
+[![CI](https://github.com/Lisky-pixel/acadex/actions/workflows/ci.yml/badge.svg)](https://github.com/Lisky-pixel/acadex/actions/workflows/ci.yml)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma_7-336791?logo=postgresql&logoColor=white)
