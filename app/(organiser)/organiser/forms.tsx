@@ -123,9 +123,7 @@ export function DecisionForm({
   const [state, action, pending] = useActionState(decideAction, INITIAL);
 
   if (state.success) {
-    return (
-      <FormMessage tone="success">Decision saved. The submitter has been emailed.</FormMessage>
-    );
+    return <FormMessage tone="success">Decision saved. The author has been emailed.</FormMessage>;
   }
 
   return (

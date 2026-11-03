@@ -209,7 +209,7 @@ export const toOrganiser = {
       linkPath: organiserPath(s),
       subject: `Needs reviewers: ${s.reference}`,
       paragraphs: [
-        `“${s.title}” (${s.reference}) still needs ${missing === 1 ? "one reviewer" : `${missing} reviewers`}. Nobody available matched its discipline without a conflict or a full workload.`,
+        `“${s.title}” (${s.reference}) still needs ${missing === 1 ? "one reviewer" : `${missing} reviewers`}. Every other participant is either already reviewing it, has declined it, or has a full workload.`,
         "You can assign someone yourself from the paper’s page.",
       ],
       cta: "Assign a reviewer",

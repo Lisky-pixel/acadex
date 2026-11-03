@@ -105,7 +105,7 @@ export function PaperForm({
                 ...disciplines.map((option) => ({ value: option.id, label: option.name })),
                 { value: OTHER, label: "Other" },
               ]}
-              hint="Reviewers are matched to papers in their discipline."
+              hint="Where possible, your paper goes to reviewers in the same field."
             />
             {discipline === OTHER && (
               <Field

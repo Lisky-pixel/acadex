@@ -29,7 +29,7 @@ const CONFERENCE = "African Conference on Sustainable Development 2026";
 
 const GROUPS: Array<{ audience: string; messages: Array<[string, Message]> }> = [
   {
-    audience: "To the submitter",
+    audience: "To the author",
     messages: [
       ["Paper received", toSubmitter.submissionReceived(SAMPLE, CONFERENCE)],
       ["Accepted", toSubmitter.decisionMade(SAMPLE, true, CONFERENCE)],

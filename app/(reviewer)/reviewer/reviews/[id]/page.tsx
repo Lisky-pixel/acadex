@@ -134,8 +134,8 @@ export default async function ReviewPage({
                   Will you review this paper?
                 </h2>
                 <p className="text-muted-foreground text-sm leading-relaxed">
-                  You were matched by discipline. Accept to open the full paper and write your
-                  review.
+                  Every participant reviews other participants’ papers, never their own. Accept to
+                  open the full paper and write your review.
                 </p>
               </div>
               <form action={acceptAction}>

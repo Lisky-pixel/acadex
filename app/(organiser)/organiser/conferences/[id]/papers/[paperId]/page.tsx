@@ -277,8 +277,8 @@ export default async function OrganiserPaperPage({
                 {paper.status === "ACCEPTED" ? "Accepted" : "Rejected"}
               </h2>
               <p className="text-muted-foreground text-sm">
-                By {paper.decidedBy} on {formatDate(paper.decidedAt!)}. The submitter has been
-                emailed and can read the reviews.
+                By {paper.decidedBy} on {formatDate(paper.decidedAt!)}. The author has been emailed
+                and can read the reviews.
               </p>
               {paper.decisionNote && (
                 <p className="text-sm leading-relaxed whitespace-pre-line">{paper.decisionNote}</p>
