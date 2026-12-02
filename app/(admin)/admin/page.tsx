@@ -83,14 +83,20 @@ export default async function AdminHomePage() {
                   <span className="min-w-0 flex-1 basis-64 space-y-1">
                     <span className="block truncate font-medium">{request.name}</span>
                     <span className="text-muted-foreground block text-sm">
-                      {request.requestedBy?.name ?? "—"} · {request.packageName} package
+                      {request.requestedBy?.name ?? "—"} · {request.packageName} plan
                       {request.invoice ? ` · ${request.invoice.amount}` : ""}
                     </span>
                   </span>
-                  <StatusPill tone={request.invoice?.status === "PAID" ? "success" : "warning"}>
-                    {request.invoice?.status === "PAID"
-                      ? "Paid, ready to approve"
-                      : "Awaiting payment"}
+                  <StatusPill
+                    tone={
+                      !request.invoice || request.invoice.status === "PAID" ? "success" : "warning"
+                    }
+                  >
+                    {!request.invoice
+                      ? "Free, ready to approve"
+                      : request.invoice.status === "PAID"
+                        ? "Paid, ready to approve"
+                        : "Awaiting payment"}
                   </StatusPill>
                   <ChevronRight aria-hidden className="text-muted-foreground size-4" />
                 </Link>

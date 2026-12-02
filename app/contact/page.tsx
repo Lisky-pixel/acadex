@@ -12,7 +12,12 @@ export const metadata: Metadata = {
   description: "Ask about running your conference's peer review on Acadex.",
 };
 
-const POINTS = [
+const POINTS: Array<{
+  icon: typeof Clock;
+  title: string;
+  detail: string;
+  href?: string;
+}> = [
   {
     icon: CalendarPlus,
     title: "Planning a conference?",
@@ -21,7 +26,8 @@ const POINTS = [
   {
     icon: ReceiptText,
     title: "Pricing",
-    detail: "One invoice per conference, sized to the papers you expect. No subscription.",
+    href: "/pricing",
+    detail: "Yearly plans, from free for up to 15 submissions.",
   },
   {
     icon: Clock,
@@ -43,11 +49,12 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
         <div className="space-y-8">
           <div className="space-y-4">
             <h1 className="font-heading text-4xl font-medium tracking-tight text-balance sm:text-5xl">
-              Contact us
+              {chosen === "call" ? "Book a call" : "Contact us"}
             </h1>
             <p className="text-muted-foreground text-lg leading-relaxed text-pretty">
-              Questions about running your conference’s peer review on Acadex, pricing, or a
-              demonstration? Send us an enquiry.
+              {chosen === "call"
+                ? "Tell us about your conference and suggest a few times that suit you. We will call you to walk you through Acadex and answer your questions."
+                : "Questions about running your conference’s peer review on Acadex, pricing, or a demonstration? Send us an enquiry, or book a call."}
             </p>
           </div>
           <ul className="space-y-5">
@@ -57,7 +64,15 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
                   <point.icon aria-hidden className="size-5" strokeWidth={1.75} />
                 </span>
                 <span>
-                  <span className="block font-medium">{point.title}</span>
+                  <span className="block font-medium">
+                    {point.href ? (
+                      <Link href={point.href} className="underline-offset-4 hover:underline">
+                        {point.title}
+                      </Link>
+                    ) : (
+                      point.title
+                    )}
+                  </span>
                   <span className="text-muted-foreground block text-sm leading-relaxed">
                     {point.detail}
                   </span>
@@ -79,7 +94,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
           className="glass space-y-5 self-start rounded-3xl p-6 sm:p-8"
         >
           <h2 id="enquiry-heading" className="font-heading text-2xl font-medium">
-            Send an enquiry
+            {chosen === "call" ? "Request a call" : "Send an enquiry"}
           </h2>
           <EnquiryForm
             name={session?.user.name ?? ""}

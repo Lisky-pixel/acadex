@@ -12,9 +12,9 @@ const DEV_SERVICES = [
 ];
 
 /**
- * The floating glass bar on the public pages (home, contact, help): the page
- * scrolls beneath it. "Contact us" is always visible; on a phone the sign-in
- * buttons give way to it, since each page repeats them in its body.
+ * The floating glass bar on the public pages (home, pricing, about, contact,
+ * help): the page scrolls beneath it. "Contact us" is always visible; on a
+ * phone the other links give way to it, and the footer repeats them.
  */
 export function SiteHeader({
   role,
@@ -35,6 +35,12 @@ export function SiteHeader({
         <Brand />
         <nav aria-label="Site" className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle className="mr-1" />
+          <Button asChild variant="ghost" size="lg" className="hidden md:inline-flex">
+            <Link href="/pricing">Pricing</Link>
+          </Button>
+          <Button asChild variant="ghost" size="lg" className="hidden md:inline-flex">
+            <Link href="/about">About us</Link>
+          </Button>
           <Button asChild variant="ghost" size="lg">
             <Link href="/contact">Contact us</Link>
           </Button>
@@ -58,6 +64,13 @@ export function SiteHeader({
   );
 }
 
+const FOOTER_LINKS = [
+  { href: "/pricing", label: "Pricing" },
+  { href: "/about", label: "About us" },
+  { href: "/contact", label: "Contact us" },
+  { href: "/help", label: "Help" },
+];
+
 export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
   return (
     <footer>
@@ -69,15 +82,15 @@ export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
       >
         <span className="flex flex-wrap gap-x-4 gap-y-1">
           <span>Acadex · Academic Peer Review</span>
-          <Link
-            href="/contact"
-            className="hover:text-foreground underline-offset-4 hover:underline"
-          >
-            Contact us
-          </Link>
-          <Link href="/help" className="hover:text-foreground underline-offset-4 hover:underline">
-            Help
-          </Link>
+          {FOOTER_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="hover:text-foreground underline-offset-4 hover:underline"
+            >
+              {link.label}
+            </Link>
+          ))}
         </span>
         {process.env.NODE_ENV === "development" && (
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">

@@ -292,7 +292,7 @@ export const toRequester = {
       paragraphs: [
         `Thank you for requesting ${invoice.conferenceName}. Here is your invoice.`,
         `Invoice number: ${invoice.number}`,
-        `Package: ${invoice.packageName}`,
+        `Plan: ${invoice.packageName}`,
         `Amount due: ${invoice.amount}`,
         `Due by: ${invoice.dueOn}`,
         "How to pay:",
@@ -303,6 +303,20 @@ export const toRequester = {
         `Please quote ${invoice.number} as your payment reference. Once your payment is confirmed we will approve the conference, email you a receipt, and your call for papers will open.`,
       ],
       cta: "View the invoice",
+    }),
+
+  /** A request on the free plan: there is nothing to pay. */
+  requestReceived: (input: { conferenceId: string; conferenceName: string; planName: string }) =>
+    message("CONFERENCE_REQUESTED", {
+      title: "Conference requested",
+      body: `${input.conferenceName} is waiting for approval.`,
+      linkPath: "/organiser",
+      subject: `We have your request for ${input.conferenceName}`,
+      paragraphs: [
+        `Thank you for requesting ${input.conferenceName} on the ${input.planName} plan. There is nothing to pay.`,
+        "We will review your request and email you as soon as it is approved, with the private signup link for your authors.",
+      ],
+      cta: "Your conferences",
     }),
 
   approved: (input: {
@@ -345,8 +359,9 @@ export const toAdministrators = {
     conferenceId: string;
     conferenceName: string;
     organiserName: string;
-    amount: string;
-    invoiceNumber: string;
+    planName: string;
+    /** Null on the free plan, which has no invoice. */
+    invoice: { number: string; amount: string } | null;
   }) =>
     message("CONFERENCE_REQUESTED", {
       title: "New conference request",
@@ -354,8 +369,10 @@ export const toAdministrators = {
       linkPath: `/admin/conferences/${input.conferenceId}`,
       subject: `New conference request: ${input.conferenceName}`,
       paragraphs: [
-        `${input.organiserName} has requested ${input.conferenceName}.`,
-        `Invoice ${input.invoiceNumber} for ${input.amount} has been sent to them. When they have paid, mark the invoice paid and approve the conference.`,
+        `${input.organiserName} has requested ${input.conferenceName} on the ${input.planName} plan.`,
+        input.invoice
+          ? `Invoice ${input.invoice.number} for ${input.invoice.amount} has been sent to them. When they have paid, mark the invoice paid and approve the conference.`
+          : "The plan is free, so there is no invoice. Review the request and approve or decline it.",
       ],
       cta: "Review the request",
     }),

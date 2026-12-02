@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { getRequestMetadata } from "@/lib/auth/request";
 import { type FormState, zodFieldErrors } from "@/lib/auth/schemas";
 import { requestConference } from "@/lib/billing";
+import { requestablePlan } from "@/lib/billing/pricing";
 import { assignManually, decide, removeReviewer } from "@/lib/conferences";
 import { requireOrganiserOf } from "@/lib/conferences/guard";
 import { conferenceSchema } from "@/lib/conferences/schema";
@@ -155,7 +156,7 @@ const CONFERENCE_FIELDS = [
   "doubleBlind",
   "submissionFormat",
   "topics",
-  "expectedPapers",
+  "plan",
 ] as const;
 
 export async function requestConferenceAction(
@@ -167,24 +168,21 @@ export async function requestConferenceAction(
   const values: Record<string, string> = Object.fromEntries(
     CONFERENCE_FIELDS.map((name) => [name, String(formData.get(name) ?? "")]),
   );
-  // The package and its limit come from the expected papers, not the form.
+  // The package name and its limit come from the plan, not the form.
   const parsed = conferenceSchema.safeParse({ ...values, packageName: "", submissionLimit: "" });
-  const expected = Number(values.expectedPapers);
-  const expectedValid = Number.isInteger(expected) && expected >= 1 && expected <= 100_000;
+  const plan = requestablePlan(values.plan!);
 
-  if (!parsed.success || !expectedValid) {
+  if (!parsed.success || !plan) {
     return {
       fieldErrors: {
         ...(parsed.success ? {} : zodFieldErrors(parsed.error)),
-        ...(expectedValid
-          ? {}
-          : { expectedPapers: ["Enter roughly how many papers you expect, for example 40."] }),
+        ...(plan ? {} : { plan: ["Choose a plan."] }),
       },
       values,
     };
   }
 
-  const { invoiceId } = await requestConference(user, parsed.data, expected);
+  const { invoiceId } = await requestConference(user, parsed.data, plan);
   revalidatePath("/organiser");
-  redirect(`/organiser/invoices/${invoiceId}?requested=1`);
+  redirect(invoiceId ? `/organiser/invoices/${invoiceId}?requested=1` : "/organiser?requested=1");
 }

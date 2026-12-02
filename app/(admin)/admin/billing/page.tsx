@@ -5,8 +5,7 @@ import { RoleArea } from "@/components/role-area";
 import { StatusPill } from "@/components/status-pill";
 import { requireRole } from "@/lib/auth/guards";
 import { findAllInvoices, paymentInstructions } from "@/lib/billing";
-import { CURRENCY, PACKAGES, packageLimitLabel } from "@/lib/billing/pricing";
-import { formatMoney } from "@/lib/conferences/schema";
+import { PLANS, planLimitLabel, planPriceLabel } from "@/lib/billing/pricing";
 import { formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Billing" };
@@ -25,24 +24,31 @@ export default async function BillingPage() {
     <RoleArea
       user={user}
       title="Billing"
-      description="Packages, how organisers pay you, and every invoice issued."
+      description="Plans, how organisers pay you, and every invoice issued."
       current="/admin/billing"
     >
       <section className="glass space-y-4 rounded-2xl p-5 sm:p-6">
         <div className="space-y-1">
-          <h2 className="font-heading text-xl font-medium">Packages</h2>
+          <h2 className="font-heading text-xl font-medium">Plans</h2>
           <p className="text-muted-foreground text-sm">
-            Set by the papers an organiser expects. Prices are in{" "}
+            Chosen by the organiser when they request a conference; each covers one conference for a
+            year. Pro is arranged on a call: create its conference yourself. Prices are in{" "}
             <code className="text-xs">lib/billing/pricing.ts</code>.
           </p>
         </div>
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {PACKAGES.map((pkg) => (
-            <li key={pkg.id} className="border-border rounded-xl border p-4">
-              <p className="font-medium">{pkg.name}</p>
-              <p className="text-muted-foreground text-sm">{packageLimitLabel(pkg)}</p>
+          {PLANS.map((plan) => (
+            <li key={plan.id} className="border-border rounded-xl border p-4">
+              <p className="font-medium">{plan.name}</p>
+              <p className="text-muted-foreground text-sm">{planLimitLabel(plan)}</p>
               <p className="font-heading mt-2 text-2xl font-medium tabular-nums">
-                {formatMoney(pkg.priceMinor, CURRENCY)}
+                {planPriceLabel(plan)}
+                {plan.priceMinor !== null && (
+                  <span className="text-muted-foreground font-sans text-sm font-normal">
+                    {" "}
+                    / year
+                  </span>
+                )}
               </p>
             </li>
           ))}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { ConferenceCards } from "@/components/conference-cards";
+import { FormMessage } from "@/components/form";
 import { RoleArea } from "@/components/role-area";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/guards";
@@ -10,8 +11,11 @@ import { toConferenceListDTO } from "@/lib/dto/conference";
 
 export const metadata: Metadata = { title: "Conferences" };
 
-export default async function OrganiserHomePage() {
-  const user = await requireRole("ORGANISER", "ADMIN");
+export default async function OrganiserHomePage({ searchParams }: PageProps<"/organiser">) {
+  const [user, { requested }] = await Promise.all([
+    requireRole("ORGANISER", "ADMIN"),
+    searchParams,
+  ]);
   const conferences = (await findConferencesFor(user)).map((record) => toConferenceListDTO(record));
 
   return (
@@ -31,10 +35,15 @@ export default async function OrganiserHomePage() {
         ) : undefined
       }
     >
+      {requested === "1" && (
+        <FormMessage tone="success">
+          Request sent. We will email you as soon as your conference is approved.
+        </FormMessage>
+      )}
       {conferences.length === 0 ? (
         <p className="glass text-muted-foreground rounded-2xl p-6 leading-relaxed">
-          You have no conferences yet. Request one to get started: we send you an invoice, and once
-          it is paid we approve it and your call for papers opens.
+          You have no conferences yet. Request one to get started: choose a plan, pay the invoice if
+          it is a paid plan, and once we approve it your call for papers opens.
         </p>
       ) : (
         <ConferenceCards

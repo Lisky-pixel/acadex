@@ -66,10 +66,15 @@ admin management of the disciplines list (it is seeded).
   and reports; Excel or `?format=csv` export, built by `lib/conferences/xlsx.ts`) and `.../papers/[paperId]` (reviews, add/remove
   reviewer, decision). `requireOrganiserOf()` guards them.
 - **Conference requests and billing** (`lib/billing`, owner's choice of
-  "option 2", Oct 2026): an organiser requests a conference at
-  `/organiser/conferences/new`, giving the papers they expect. It is stored
-  `PENDING` (`Conference.status`), and an invoice for the package that fits
-  (`lib/billing/pricing.ts`: $10 / $25 / $50 / $100, demonstration prices) is
+  "option 2", Oct 2026; yearly naira plans, Nov 2026): an organiser requests a
+  conference at `/organiser/conferences/new` and chooses a plan
+  (`lib/billing/pricing.ts`, the one place prices live: Starter ₦0 for 15
+  submissions, Essentials ₦150,000 for 50, Advanced ₦350,000 for 150, each per
+  year for one conference; Pro is custom, arranged on a call, and its
+  conference is created by an administrator). The plan sets
+  `Conference.packageName` and `submissionLimit`. It is stored `PENDING`
+  (`Conference.status`); Starter has no invoice and goes straight to the
+  administrators. For a paid plan an invoice in NGN for the year is
   issued and emailed at once with the administrator's payment instructions
   (an `AppSetting`, edited at `/admin/billing`). They pay outside the
   platform; an administrator marks the invoice paid (records a `Payment`,
@@ -77,7 +82,10 @@ admin management of the disciplines list (it is seeded).
   declines with a reason (the invoice is voided). Only `ACTIVE` conferences
   take papers, appear to submitters or are matched. Invoices print cleanly
   (`/organiser/invoices/[id]`, print styles in `globals.css`). Online payment
-  would replace only the "mark paid" step.
+  would replace only the "mark paid" step. The public `/pricing` page lists
+  only what Acadex does today (owner: never list unbuilt features); every
+  plan gets the whole review workflow, and plans differ only by submissions
+  and support. Nothing in the app is gated by plan except the paper limit.
 - **Papers** (`lib/submissions`): fields are title, authors, contact email,
   institution, topic (conference list or Other), discipline (platform list or
   Other), type, abstract, file. Editable while `DRAFT` or `SUBMITTED`; locked
@@ -120,14 +128,19 @@ admin management of the disciplines list (it is seeded).
   `APP_URL`.
 - CI (`.github/workflows/ci.yml`) runs typecheck, lint, format and every
   test against a Postgres service on each push to `main`.
-- **Help and contact**: `/help` is questions only. `/contact` is the
-  enquiry form (topic, organisation, conference, papers expected), emailed to
-  every administrator (`lib/support.ts`), rate limited per address. Both use
-  `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`), which has
-  "Contact us" at the top.
+- **Public pages**: `/pricing`, `/about` (story, mission, vision; no team
+  section yet), `/help` (questions only) and `/contact`, the enquiry form
+  (topic, organisation, conference, papers expected), emailed to every
+  administrator (`lib/support.ts`), rate limited per address.
+  `/contact?topic=call` is "Book a call", which every call-to-action uses:
+  the owner wants conversations with organisers. All use
+  `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`).
 - **Home page**: organiser-only. The hero visual is `MiniDashboardVisual`:
   live platform figures (`lib/stats.ts`, each shown only once it is ≥ 10)
-  above an example conference that is labelled as an example.
+  above an example conference that is labelled as an example. A "Demo Video"
+  section plays `public/demo/acadex-demo.mp4` (poster and captions beside
+  it), with "Book a call with us today" next to it. The video is made in the
+  separate `acadex-video` project (`node edit/web.mjs` writes these files).
 - **Seed**: `pnpm db:seed` (dev: disciplines, accounts, two demo conferences
   driven through the real workflow), `pnpm db:seed:reference` (disciplines
   only), `pnpm db:seed:demo` (demo data on a live site; needs `DEMO_PASSWORD`;

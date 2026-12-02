@@ -21,8 +21,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/auth/schemas";
-import { CURRENCY, packageFor, packageLimitLabel } from "@/lib/billing/pricing";
-import { CURRENCIES, formatMoney } from "@/lib/conferences/schema";
+import { REQUESTABLE_PLANS, planLimitLabel, planPriceLabel } from "@/lib/billing/pricing";
+import { CURRENCIES } from "@/lib/conferences/schema";
 
 const INITIAL: FormState = {};
 
@@ -47,7 +47,7 @@ export type ConferenceFormValues = {
 /**
  * A conference's details. An administrator creates one, or with
  * `conferenceId` changes its settings; with `request`, an organiser asks for
- * one, choosing how many papers they expect instead of a package.
+ * one, choosing a plan instead of a package.
  */
 export function ConferenceForm({
   conferenceId,
@@ -59,12 +59,13 @@ export function ConferenceForm({
   request?: {
     action: (state: FormState, formData: FormData) => Promise<FormState>;
     cancelHref: string;
+    /** The plan chosen on the pricing page, if any. */
+    plan?: string;
   };
 }) {
   const [state, action, pending] = useActionState(request?.action ?? saveConferenceAction, INITIAL);
   const value = (name: keyof ConferenceFormValues) => state.values?.[name] ?? initial[name];
-  const [expected, setExpected] = useState(state.values?.expectedPapers ?? "");
-  const chosen = Number(expected) > 0 ? packageFor(Number(expected)) : null;
+  const [plan, setPlan] = useState(state.values?.plan ?? request?.plan ?? "");
 
   return (
     <form action={action} className="space-y-10">
@@ -171,7 +172,6 @@ export function ConferenceForm({
             state={state}
             initial={value("reviewersPerPaper")}
             options={["1", "2", "3"].map((n) => ({ value: n, label: n }))}
-            hint="If they disagree, one more is added automatically."
           />
           <SelectField
             name="maxPapersPerReviewer"
@@ -203,35 +203,37 @@ export function ConferenceForm({
 
       {request ? (
         <fieldset className="min-w-0 space-y-5">
-          <legend className="font-heading mb-1 text-xl font-medium">Size and price</legend>
-          <Field
-            name="expectedPapers"
-            label="How many papers do you expect?"
-            type="number"
-            min={1}
-            inputMode="numeric"
+          <legend className="font-heading mb-1 text-xl font-medium">Plan</legend>
+          <ChoiceGroup
+            name="plan"
+            legend="Choose a plan"
             state={state}
-            defaultValue={expected}
-            onChange={(event) => setExpected(event.target.value)}
-            hint="A rough estimate is fine. It sets your package and the most papers you can receive."
+            initial={plan}
+            columns={3}
+            onChange={setPlan}
+            options={REQUESTABLE_PLANS.map((option) => ({
+              value: option.id,
+              label: option.name,
+              detail: `${option.priceMinor === 0 ? "Free" : `${planPriceLabel(option)} a year`} · ${planLimitLabel(option)}`,
+            }))}
+            hint={
+              <>
+                Each plan covers one conference for a year.{" "}
+                <Link href="/pricing" className="text-mark underline underline-offset-4">
+                  Compare the plans
+                </Link>
+                . More than 150 submissions?{" "}
+                <Link href="/contact?topic=call" className="text-mark underline underline-offset-4">
+                  Book a call
+                </Link>{" "}
+                about the Pro plan.
+              </>
+            }
           />
-          {chosen && (
-            <div
-              role="status"
-              className="border-mark/30 bg-mark/5 flex flex-wrap items-baseline justify-between gap-3 rounded-xl border p-4 text-sm"
-            >
-              <span>
-                <span className="font-medium">{chosen.name} package</span>{" "}
-                <span className="text-muted-foreground">· {packageLimitLabel(chosen)}</span>
-              </span>
-              <span className="font-heading text-xl font-medium tabular-nums">
-                {formatMoney(chosen.priceMinor, CURRENCY)}
-              </span>
-            </div>
-          )}
           <p className="text-muted-foreground text-sm leading-relaxed">
-            When you send this request we email you an invoice. Once it is paid, we approve your
-            conference and your call for papers opens.
+            {plan === "starter"
+              ? "Starter is free, so there is no invoice. Once we approve your request, your call for papers opens."
+              : "When you send this request we email you an invoice for the year. Once it is paid, we approve your conference and your call for papers opens."}
           </p>
         </fieldset>
       ) : (

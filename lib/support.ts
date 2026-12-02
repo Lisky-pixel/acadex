@@ -10,6 +10,7 @@ import { env } from "@/lib/env";
  */
 
 export const ENQUIRY_TOPICS = {
+  call: "Book a call",
   organising: "Running a conference on Acadex",
   pricing: "Pricing and invoices",
   demo: "A demonstration",

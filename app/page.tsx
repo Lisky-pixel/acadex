@@ -2,6 +2,7 @@ import {
   ArrowRight,
   BarChart3,
   CalendarPlus,
+  Phone,
   EyeOff,
   Gavel,
   Link2,
@@ -21,7 +22,7 @@ const STEPS = [
   {
     icon: CalendarPlus,
     title: "Request your conference",
-    detail: "Give your dates and the papers you expect. Pay the invoice and we approve it.",
+    detail: "Give your dates and choose a plan. Pay the invoice and we approve it.",
   },
   {
     icon: Link2,
@@ -145,6 +146,56 @@ export default async function HomePage() {
           </ul>
         </section>
 
+        <section
+          id="demo"
+          aria-labelledby="demo-heading"
+          className={`${CONTAINER} reveal grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-8 py-16 sm:py-20 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]`}
+        >
+          <div className="min-w-0">
+            <h2
+              id="demo-heading"
+              className="font-heading text-3xl font-medium tracking-tight sm:text-4xl"
+            >
+              Demo Video
+            </h2>
+            <p className="text-muted-foreground mt-3 leading-relaxed">
+              A conference on Acadex, from request to decision, in under a minute and a half.
+            </p>
+            {/* Nothing loads until play is pressed, which matters on mobile data. */}
+            <video
+              controls
+              playsInline
+              preload="none"
+              poster="/demo/acadex-demo-poster.jpg"
+              className="border-border mt-6 aspect-video w-full rounded-2xl border bg-black shadow-xl shadow-black/10"
+            >
+              <source src="/demo/acadex-demo.mp4" type="video/mp4" />
+              <track kind="captions" src="/demo/acadex-demo.en.vtt" srcLang="en" label="English" />
+            </video>
+          </div>
+          <aside data-glow className="glass rounded-3xl p-6 sm:p-8">
+            <span className="bg-mark/10 text-mark flex size-11 items-center justify-center rounded-xl">
+              <Phone aria-hidden className="size-5" strokeWidth={1.75} />
+            </span>
+            <h2 className="font-heading mt-5 text-2xl font-medium tracking-tight text-balance">
+              Book a call with us today
+            </h2>
+            <p className="text-muted-foreground mt-2 leading-relaxed text-pretty">
+              Talk your conference through with our team. We will show you Acadex, answer your
+              questions and help you choose a plan.
+            </p>
+            <Button asChild size="lg" className="group mt-6 h-11 px-5 text-sm">
+              <Link href="/contact?topic=call">
+                Book a call
+                <ArrowRight
+                  aria-hidden
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+            </Button>
+          </aside>
+        </section>
+
         <section className={`${CONTAINER} reveal py-16 sm:py-20`}>
           <h2 className="font-heading text-3xl font-medium tracking-tight sm:text-4xl">
             How it works
@@ -220,7 +271,7 @@ export default async function HomePage() {
                 Running a conference?
               </h2>
               <p className="text-panel-muted mt-3 max-w-md leading-relaxed">
-                Tell us about it, and we will help you set up your call for papers.
+                Book a call with us today, and we will help you set up your call for papers.
               </p>
             </div>
             <Button
@@ -228,8 +279,8 @@ export default async function HomePage() {
               size="lg"
               className="group bg-panel-foreground text-panel hover:bg-panel-foreground/90 dark:bg-primary dark:text-primary-foreground h-11 shrink-0 px-5 text-sm"
             >
-              <Link href="/contact">
-                Contact us
+              <Link href="/contact?topic=call">
+                Book a call
                 <ArrowRight
                   aria-hidden
                   className="transition-transform group-hover:translate-x-0.5"

@@ -9,6 +9,7 @@ import {
   markInvoicePaid,
   requestConference,
 } from "@/lib/billing";
+import { requestablePlan } from "@/lib/billing/pricing";
 import { db } from "@/lib/db";
 import { findOpenConferences } from "@/lib/submissions";
 import { cleanUpTestUsers, dbAvailable, testEmail } from "@/lib/test/db";
@@ -62,18 +63,18 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
     await cleanUpTestUsers();
   });
 
-  it("is pending, priced by the papers expected, and invoiced at once", async () => {
+  it("is pending, priced by its plan for a year, and invoiced at once", async () => {
     const { conferenceId, invoiceId } = await requestConference(
       organiser,
       input(`Requested ${TAG}`),
-      40,
+      requestablePlan("essentials")!,
     );
     conferenceIds.push(conferenceId);
 
     const conference = await db.conference.findUniqueOrThrow({ where: { id: conferenceId } });
     expect(conference).toMatchObject({
       status: "PENDING",
-      packageName: "Starter",
+      packageName: "Essentials",
       submissionLimit: 50,
       requestedById: organiser.id,
     });
@@ -81,8 +82,11 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
       await db.conferenceOrganiser.count({ where: { conferenceId, userId: organiser.id } }),
     ).toBe(1);
 
-    const invoice = await findInvoiceFor(organiser, invoiceId);
-    expect(invoice).toMatchObject({ status: "UNPAID", amountMinor: 1000, currency: "USD" });
+    const invoice = await findInvoiceFor(organiser, invoiceId!);
+    expect(invoice).toMatchObject({ status: "UNPAID", amountMinor: 15_000_000, currency: "NGN" });
+    expect(invoice!.description).toBe(
+      `Essentials plan, one year (up to 50 submissions) for Requested ${TAG}`,
+    );
     expect(invoice!.number).toMatch(/^APR-INV-\d{4}-\d{4}$/);
 
     // Emailed to the organiser, and the administrators are told.
@@ -123,7 +127,7 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
       await markInvoicePaid(admin, invoice.id, { paidAt: new Date(), reference: null }),
     ).toEqual({ ok: false, reason: "not_unpaid" });
     const payment = await db.payment.findUniqueOrThrow({ where: { invoiceId: invoice.id } });
-    expect(payment.amountMinor).toBe(1000);
+    expect(payment).toMatchObject({ amountMinor: 15_000_000, currency: "NGN" });
 
     expect(await approveConference(admin, conferenceIds[0]!)).toEqual({ ok: true });
     expect(await approveConference(admin, conferenceIds[0]!)).toEqual({
@@ -138,12 +142,13 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
     const { conferenceId, invoiceId } = await requestConference(
       organiser,
       input(`Declined ${TAG}`),
-      300,
+      requestablePlan("advanced")!,
     );
     conferenceIds.push(conferenceId);
-    expect(
-      (await db.conference.findUniqueOrThrow({ where: { id: conferenceId } })).packageName,
-    ).toBe("Professional");
+    expect(await db.conference.findUniqueOrThrow({ where: { id: conferenceId } })).toMatchObject({
+      packageName: "Advanced",
+      submissionLimit: 150,
+    });
 
     expect(await declineConference(admin, conferenceId, "Could not confirm payment.")).toEqual({
       ok: true,
@@ -153,6 +158,28 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
       status: "DECLINED",
       declineReason: "Could not confirm payment.",
     });
-    expect((await db.invoice.findUniqueOrThrow({ where: { id: invoiceId } })).status).toBe("VOID");
+    expect((await db.invoice.findUniqueOrThrow({ where: { id: invoiceId! } })).status).toBe("VOID");
+  });
+
+  it("sends a free request straight to the administrators, with no invoice", async () => {
+    const { conferenceId, invoiceId } = await requestConference(
+      organiser,
+      input(`Free ${TAG}`),
+      requestablePlan("starter")!,
+    );
+    conferenceIds.push(conferenceId);
+    expect(invoiceId).toBeNull();
+    expect(await db.invoice.count({ where: { conferenceId } })).toBe(0);
+    expect(await db.conference.findUniqueOrThrow({ where: { id: conferenceId } })).toMatchObject({
+      status: "PENDING",
+      packageName: "Starter",
+      submissionLimit: 15,
+    });
+    const notices = await db.notification.findMany({
+      where: { type: "CONFERENCE_REQUESTED", userId: { in: [organiser.id, admin.id] } },
+      select: { userId: true, title: true },
+    });
+    expect(notices).toContainEqual({ userId: organiser.id, title: "Conference requested" });
+    expect(await approveConference(admin, conferenceId)).toEqual({ ok: true });
   });
 });

@@ -13,7 +13,7 @@ const QUESTIONS: Array<{ group: string; items: Array<[string, string]> }> = [
     items: [
       [
         "How do I put my conference on Acadex?",
-        "Create an organiser account from the home page, then request your conference with its dates and the number of papers you expect. We email you an invoice at once; when it is paid we approve the conference.",
+        "Create an organiser account from the home page, then request your conference with its dates and choose a plan. For a paid plan we email you an invoice at once; when it is paid we approve the conference. The free Starter plan has no invoice.",
       ],
       [
         "How do authors join?",

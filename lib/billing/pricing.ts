@@ -1,48 +1,59 @@
 /**
- * What a conference costs, by how many papers the organiser expects.
+ * The plans an organiser can buy, and what each costs a year.
  *
- * The one place prices live. They are demonstration prices for now; change
- * the numbers here and every new invoice uses them. Invoices already issued
- * keep the amount they were issued with.
+ * The one place prices live: change the numbers here and the pricing page,
+ * the request form and every new invoice use them. Invoices already issued
+ * keep the amount and currency they were issued with.
+ *
+ * Each plan covers one conference for a year. Pro has no fixed price: it is
+ * arranged on a call, and an administrator sets the conference up.
  */
 
-export type Package = {
-  id: "starter" | "standard" | "professional" | "enterprise";
+export type Plan = {
+  id: "starter" | "essentials" | "advanced" | "pro";
   name: string;
-  /** The most papers the package allows; null for no limit. */
+  /** The most submissions the plan allows; null for a custom number. */
   maxPapers: number | null;
-  /** In US cents. */
-  priceMinor: number;
+  /** In kobo, per year; null when the price is arranged on a call. */
+  priceMinor: number | null;
 };
 
-export const CURRENCY = "USD";
+export const CURRENCY = "NGN";
 
-export const PACKAGES: Package[] = [
-  { id: "starter", name: "Starter", maxPapers: 50, priceMinor: 10_00 },
-  { id: "standard", name: "Standard", maxPapers: 200, priceMinor: 25_00 },
-  { id: "professional", name: "Professional", maxPapers: 500, priceMinor: 50_00 },
-  { id: "enterprise", name: "Enterprise", maxPapers: null, priceMinor: 100_00 },
+export const PLANS: Plan[] = [
+  { id: "starter", name: "Starter", maxPapers: 15, priceMinor: 0 },
+  { id: "essentials", name: "Essentials", maxPapers: 50, priceMinor: 150_000_00 },
+  { id: "advanced", name: "Advanced", maxPapers: 150, priceMinor: 350_000_00 },
+  { id: "pro", name: "Pro", maxPapers: null, priceMinor: null },
 ];
 
-/** The smallest package that fits the papers expected. */
-export function packageFor(expectedPapers: number): Package {
-  return (
-    PACKAGES.find((pkg) => pkg.maxPapers === null || expectedPapers <= pkg.maxPapers) ??
-    PACKAGES[PACKAGES.length - 1]!
-  );
+export type RequestablePlan = Plan & { maxPapers: number; priceMinor: number };
+
+/** The plans an organiser can request themselves, with a price and a limit. */
+export const REQUESTABLE_PLANS = PLANS.filter(
+  (plan): plan is RequestablePlan => plan.priceMinor !== null && plan.maxPapers !== null,
+);
+
+export function planById(id: string): Plan | undefined {
+  return PLANS.find((plan) => plan.id === id);
 }
 
-export function packageById(id: string): Package | undefined {
-  return PACKAGES.find((pkg) => pkg.id === id);
+export function requestablePlan(id: string): RequestablePlan | undefined {
+  return REQUESTABLE_PLANS.find((plan) => plan.id === id);
 }
 
-/** "Up to 50 papers", "More than 500 papers". */
-export function packageLimitLabel(pkg: Package): string {
-  if (pkg.maxPapers !== null) return `Up to ${pkg.maxPapers.toLocaleString("en")} papers`;
-  const previous = PACKAGES[PACKAGES.indexOf(pkg) - 1];
-  return previous?.maxPapers
-    ? `More than ${previous.maxPapers.toLocaleString("en")} papers`
-    : "Any number of papers";
+/** "Up to 50 submissions", "More than 150 submissions". */
+export function planLimitLabel(plan: Plan): string {
+  if (plan.maxPapers !== null) return `Up to ${plan.maxPapers.toLocaleString("en")} submissions`;
+  const largest = Math.max(...REQUESTABLE_PLANS.map((other) => other.maxPapers));
+  return `More than ${largest.toLocaleString("en")} submissions`;
+}
+
+/** "₦150,000", "Free", "Custom". For display; invoices use formatMoney. */
+export function planPriceLabel(plan: Plan): string {
+  if (plan.priceMinor === null) return "Custom";
+  if (plan.priceMinor === 0) return "₦0";
+  return `₦${(plan.priceMinor / 100).toLocaleString("en")}`;
 }
 
 /** Invoices are due this many days after they are issued. */

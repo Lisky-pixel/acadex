@@ -68,7 +68,7 @@ export default async function ConferenceSettingsPage({
           </div>
           <p className="text-muted-foreground text-sm leading-relaxed">
             Requested by {conference.organisers.map((person) => person.name).join(", ") || "—"}
-            {conference.packageName ? ` · ${conference.packageName} package` : ""}
+            {conference.packageName ? ` · ${conference.packageName} plan` : ""}
             {conference.submissionLimit ? ` · up to ${conference.submissionLimit} papers` : ""}
             {conference.declineReason ? ` · declined: ${conference.declineReason}` : ""}
           </p>
@@ -118,9 +118,11 @@ export default async function ConferenceSettingsPage({
                 </Button>
               </form>
               <p className="text-muted-foreground min-w-0 flex-1 basis-60 text-sm">
-                {invoices.some((invoice) => invoice.status === "UNPAID")
-                  ? "The invoice is not marked paid yet. You can still approve, for example for a free trial."
-                  : "Paid. Approving opens the call for papers and emails the organiser."}
+                {invoices.length === 0
+                  ? "No invoice: a free plan. Approving opens the call for papers and emails the organiser."
+                  : invoices.some((invoice) => invoice.status === "UNPAID")
+                    ? "The invoice is not marked paid yet. You can still approve, for example for a free trial."
+                    : "Paid. Approving opens the call for papers and emails the organiser."}
               </p>
               <DeclineRequestForm conferenceId={id} />
             </div>

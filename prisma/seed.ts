@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { hashPassword } from "@/lib/auth/password";
 import { requestConference } from "@/lib/billing";
+import { requestablePlan } from "@/lib/billing/pricing";
 import { decide } from "@/lib/conferences";
 import { db } from "@/lib/db";
 import { dispatchQueuedEmails } from "@/lib/email/outbox";
@@ -408,8 +409,8 @@ async function seedDemo(domain: string, password: string) {
       doubleBlind: true,
       submissionFormat: "FULL_PAPER",
       topics: HEALTH_TOPICS,
-      packageName: "Standard",
-      submissionLimit: 200,
+      packageName: "Advanced",
+      submissionLimit: 150,
       organisers: { create: { userId: organiser.id } },
     },
   });
@@ -565,7 +566,7 @@ async function seedDemo(domain: string, password: string) {
         "Sustainable tourism",
       ],
       packageName: "Starter",
-      submissionLimit: 50,
+      submissionLimit: 15,
       organisers: { create: { userId: organiser.id } },
     },
   });
@@ -576,9 +577,9 @@ async function seedDemo(domain: string, password: string) {
   await db.payment.create({
     data: {
       conferenceId: health.id,
-      amountMinor: 2_500,
-      currency: "USD",
-      description: "Standard package (up to 200 papers)",
+      amountMinor: 35_000_000,
+      currency: "NGN",
+      description: "Advanced plan, one year (up to 150 submissions)",
       reference: "TRF-88412",
       paidAt: at(-35),
       recordedById: admin.id,
@@ -607,7 +608,7 @@ async function seedDemo(domain: string, password: string) {
       packageName: null,
       submissionLimit: null,
     },
-    40,
+    requestablePlan("essentials")!,
   );
 
   console.log("  demo conferences   2 running, 1 waiting for approval; 8 papers at every stage");

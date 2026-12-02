@@ -154,7 +154,7 @@ const SUBMIT_FAILURE: Record<string, string> = {
   no_declaration: "Confirm the statement above to submit.",
   conference_closed: "This conference is no longer taking papers.",
   limit_reached:
-    "This conference has received all the papers its package allows. Please contact the organisers.",
+    "This conference has received all the papers its plan allows. Please contact the organisers.",
 };
 
 export async function submitPaperAction(_state: FormState, formData: FormData): Promise<FormState> {

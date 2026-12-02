@@ -2,12 +2,11 @@ import type { SessionUser } from "@/lib/auth/session";
 import {
   INVOICE_DUE_DAYS,
   CURRENCY,
-  type Package,
-  packageFor,
-  packageLimitLabel,
+  type RequestablePlan,
+  planLimitLabel,
 } from "@/lib/billing/pricing";
 import { recordPayment, uniqueSlug } from "@/lib/conferences";
-import { type ConferenceInput, formatMoney } from "@/lib/conferences/schema";
+import { type ConferenceInput, type CURRENCIES, formatMoney } from "@/lib/conferences/schema";
 import { db } from "@/lib/db";
 import { kickEmailDispatch } from "@/lib/email/outbox";
 import { formatDate } from "@/lib/format";
@@ -20,9 +19,10 @@ import { toAdministrators, toRequester } from "@/lib/notifications/messages";
 /**
  * Conference requests and their invoices.
  *
- *   1. An organiser requests a conference. It is stored PENDING, they are
- *      attached as its organiser, and an invoice for the package that fits
- *      the papers they expect is issued and emailed to them at once.
+ *   1. An organiser requests a conference on a plan. It is stored PENDING,
+ *      they are attached as its organiser, and an invoice for a year of the
+ *      plan is issued and emailed to them at once. The free plan has no
+ *      invoice and goes straight to step 4.
  *   2. They pay outside the platform, quoting the invoice number.
  *   3. An administrator marks the invoice paid, which records the payment
  *      and emails a receipt (lib/conferences recordPayment).
@@ -77,20 +77,20 @@ async function allocateInvoiceNumber(tx: Prisma.TransactionClient, now: Date): P
   return `APR-INV-${year}-${String(rows[0]!.lastValue).padStart(4, "0")}`;
 }
 
-function packageDescription(pkg: Package, conferenceName: string): string {
-  return `${pkg.name} package (${packageLimitLabel(pkg).toLowerCase()}) for ${conferenceName}`;
+/** "Essentials plan, one year (up to 50 submissions)" */
+function planDescription(plan: RequestablePlan): string {
+  return `${plan.name} plan, one year (${planLimitLabel(plan).toLowerCase()})`;
 }
 
 /**
- * An organiser asks for a conference. The package and paper limit come from
- * the expected number of papers, never from the form directly.
+ * An organiser asks for a conference on a plan. The paper limit and the
+ * price come from the plan, never from the form directly.
  */
 export async function requestConference(
   organiser: SessionUser,
   input: ConferenceInput,
-  expectedPapers: number,
-): Promise<{ conferenceId: string; invoiceId: string }> {
-  const pkg = packageFor(expectedPapers);
+  plan: RequestablePlan,
+): Promise<{ conferenceId: string; invoiceId: string | null }> {
   const instructions = await paymentInstructions();
   const now = new Date();
 
@@ -100,14 +100,52 @@ export async function requestConference(
         ...input,
         slug: await uniqueSlug(tx, input.name),
         status: "PENDING",
-        expectedPapers,
-        packageName: pkg.name,
-        submissionLimit: pkg.maxPapers,
+        packageName: plan.name,
+        submissionLimit: plan.maxPapers,
         requestedById: organiser.id,
         organisers: { create: { userId: organiser.id } },
       },
       select: { id: true, name: true },
     });
+
+    const admins = await tx.user.findMany({
+      where: { role: "ADMIN", status: "ACTIVE" },
+      select: { id: true },
+    });
+
+    if (plan.priceMinor === 0) {
+      await tx.activityLog.create({
+        data: {
+          action: "conference.requested",
+          entityType: "Conference",
+          entityId: conference.id,
+          actorId: organiser.id,
+          actorRole: organiser.role,
+          metadata: { plan: plan.name },
+        },
+      });
+      await queueNotices(tx, [
+        {
+          userId: organiser.id,
+          message: toRequester.requestReceived({
+            conferenceId: conference.id,
+            conferenceName: conference.name,
+            planName: plan.name,
+          }),
+        },
+        ...admins.map((admin) => ({
+          userId: admin.id,
+          message: toAdministrators.conferenceRequested({
+            conferenceId: conference.id,
+            conferenceName: conference.name,
+            organiserName: organiser.name,
+            planName: plan.name,
+            invoice: null,
+          }),
+        })),
+      ]);
+      return { conferenceId: conference.id, invoiceId: null };
+    }
 
     const invoice = await tx.invoice.create({
       data: {
@@ -115,8 +153,8 @@ export async function requestConference(
         conferenceId: conference.id,
         billedToName: organiser.name,
         billedToEmail: organiser.email,
-        description: packageDescription(pkg, conference.name),
-        amountMinor: pkg.priceMinor,
+        description: `${planDescription(plan)} for ${conference.name}`,
+        amountMinor: plan.priceMinor,
         currency: CURRENCY,
         dueAt: new Date(now.getTime() + INVOICE_DUE_DAYS * 86_400_000),
       },
@@ -130,15 +168,11 @@ export async function requestConference(
         entityId: conference.id,
         actorId: organiser.id,
         actorRole: organiser.role,
-        metadata: { invoice: invoice.number, package: pkg.name, expectedPapers },
+        metadata: { invoice: invoice.number, plan: plan.name },
       },
     });
 
-    const amount = formatMoney(pkg.priceMinor, CURRENCY);
-    const admins = await tx.user.findMany({
-      where: { role: "ADMIN", status: "ACTIVE" },
-      select: { id: true },
-    });
+    const amount = formatMoney(plan.priceMinor, CURRENCY);
     await queueNotices(tx, [
       {
         userId: organiser.id,
@@ -147,7 +181,7 @@ export async function requestConference(
           number: invoice.number,
           conferenceId: conference.id,
           conferenceName: conference.name,
-          packageName: `${pkg.name} (${packageLimitLabel(pkg).toLowerCase()})`,
+          packageName: planDescription(plan),
           amount,
           dueOn: formatDate(invoice.dueAt),
           paymentInstructions: instructions,
@@ -159,8 +193,8 @@ export async function requestConference(
           conferenceId: conference.id,
           conferenceName: conference.name,
           organiserName: organiser.name,
-          amount,
-          invoiceNumber: invoice.number,
+          planName: plan.name,
+          invoice: { number: invoice.number, amount },
         }),
       })),
     ]);
@@ -201,7 +235,7 @@ export async function markInvoicePaid(
     invoice.conferenceId,
     {
       amount: invoice.amountMinor,
-      currency: invoice.currency as "USD",
+      currency: invoice.currency as (typeof CURRENCIES)[number],
       description: `${invoice.description} (invoice ${invoice.number})`,
       reference: input.reference,
       paidAt: input.paidAt,
