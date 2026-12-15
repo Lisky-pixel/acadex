@@ -109,16 +109,15 @@
   --panel: light-dark(#1b2a4a, #151c29);
   --panel-foreground: light-dark(#ffffff, #e8ecf3);
   /* Glass: translucent surfaces over the app backdrop. */
-  --glass: light-dark(rgb(255 255 255 / 0.55), rgb(27 37 56 / 0.5));
-  --glass-strong: light-dark(rgb(255 255 255 / 0.8), rgb(17 24 38 / 0.8));
-  --glass-border: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.09));
+  --glass: light-dark(rgb(255 255 255 / 0.86), rgb(23 31 47 / 0.82));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.92), rgb(17 24 38 / 0.92));
+  --glass-border: light-dark(rgb(27 42 74 / 0.09), rgb(255 255 255 / 0.1));
   --glass-highlight: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.07));
   --glass-shadow: light-dark(rgb(27 42 74 / 0.16), rgb(0 0 0 / 0.55));
   --backdrop-dot: light-dark(rgb(27 42 74 / 0.13), rgb(255 255 255 / 0.09));
   --glow: light-dark(rgb(43 92 217 / 0.14), rgb(142 172 255 / 0.16));
-  --backdrop-a: light-dark(rgb(43 92 217 / 0.18), rgb(43 92 217 / 0.34));
-  --backdrop-b: light-dark(rgb(110 150 255 / 0.3), rgb(31 58 138 / 0.5));
-  --backdrop-c: light-dark(rgb(140 120 255 / 0.2), rgb(20 40 100 / 0.45));
+  --backdrop-a: light-dark(rgb(43 92 217 / 0.07), rgb(43 92 217 / 0.16));
+  --backdrop-b: light-dark(rgb(110 150 255 / 0.13), rgb(31 58 138 / 0.26));
   --panel-muted: light-dark(#b4c0d9, #93a0b6);
   --panel-mark: #8eacff;
   --chart-1: light-dark(#1b2a4a, #d6e0f5);
@@ -163,9 +162,10 @@
 /*
  * Glass.
  *
- * Signed-in pages sit on a soft blue backdrop, and their cards are frosted
- * panes over it: translucent, blurred, with a light top edge. It is one
- * treatment applied everywhere, so "this is a surface" always looks the same.
+ * Cards are nearly solid panes over a faint blue backdrop: a hint of what is
+ * behind them, a fine ink edge and a light top line. It is one treatment
+ * applied everywhere, so "this is a surface" always looks the same. The owner
+ * found the first, blurrier version too hazy; keep it crisp.
  *
  * Where the visitor has asked for less transparency, or the browser cannot
  * blur, the panes fall back to the ordinary solid card.
@@ -182,7 +182,7 @@
   box-shadow:
     inset 0 1px 0 0 var(--glass-highlight),
     0 12px 32px -16px var(--glass-shadow);
-  backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(8px);
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     background-color: var(--card);
@@ -195,8 +195,7 @@
 }
 
 /*
- * The backdrop: three soft pools of blue drifting slowly behind the page,
- * under a faint dot grid that fades out towards the bottom. Rendered by the
+ * The backdrop: two faint pools of blue behind the top of the page, under a faint dot grid that fades out towards the bottom. Rendered by the
  * Backdrop component, fixed behind everything.
  */
 @utility app-backdrop {
@@ -266,6 +265,47 @@
   }
 }
 
+/*
+ * The eye in a password box (components/password-input.tsx). Hidden, the lid
+ * rests on the lower lashes; shown, it lifts and the pupil grows into place.
+ */
+.password-eye {
+  & .eye-lid {
+    transform-origin: 12px 12px;
+    transform: scaleY(-1);
+    transition: transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  & .eye-pupil {
+    transform-origin: 12px 12px;
+    transform: scale(0);
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  & .eye-lashes {
+    transition: opacity 160ms ease;
+  }
+  &[data-shown="true"] {
+    & .eye-lid {
+      transform: none;
+    }
+    & .eye-pupil {
+      transform: none;
+      transition-delay: 90ms;
+    }
+    & .eye-lashes {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & * {
+      transition: none !important;
+    }
+  }
+}
+/* Edge draws an eye of its own in password boxes; one is enough. */
+input::-ms-reveal {
+  display: none;
+}
+
 /* Content easing into place as a page arrives. */
 @utility page-enter {
   animation: page-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -281,20 +321,35 @@
   }
 }
 
-/* A gentle bob, for the pictures on the landing page. */
-@utility float-slow {
-  animation: float-slow 7s ease-in-out infinite alternate;
+/*
+ * The paper under review on the home page: a highlighter passes over two
+ * lines, and each reviewer's note arrives beside it. It plays once. Without
+ * motion the paper is simply already marked.
+ */
+.manuscript-mark {
+  color: inherit;
+  background: linear-gradient(
+      color-mix(in srgb, var(--mark) 17%, transparent),
+      color-mix(in srgb, var(--mark) 17%, transparent)
+    )
+    no-repeat 0 0 / 100% 100%;
+  box-decoration-break: clone;
+  animation: manuscript-mark 800ms cubic-bezier(0.65, 0, 0.35, 1) 600ms backwards;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
 }
-@keyframes float-slow {
+@keyframes manuscript-mark {
   from {
-    transform: translate3d(0, -6px, 0);
+    background-size: 0% 100%;
   }
-  to {
-    transform: translate3d(0, 8px, 0);
+}
+.manuscript-note {
+  animation: page-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }
 

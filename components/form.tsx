@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/password-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/auth/schemas";
@@ -8,7 +9,10 @@ import { cn } from "@/lib/utils";
  * returns a `FormState`.
  */
 
-/** A labelled input wired to the action's field errors and echoed values. */
+/**
+ * A labelled input wired to the action's field errors and echoed values. A
+ * password gets an eye to show what has been typed.
+ */
 export function Field({
   name,
   label,
@@ -25,11 +29,12 @@ export function Field({
   const errors = state.fieldErrors?.[name];
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+  const Control = input.type === "password" ? PasswordInput : Input;
 
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input
+      <Control
         id={id}
         name={name}
         defaultValue={state.values?.[name]}

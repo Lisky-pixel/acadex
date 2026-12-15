@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MiniDashboardVisual } from "./home-visuals";
+import { ExampleConferenceCard, LiveFigures } from "./home-visuals";
 import { SiteHeader } from "./site-chrome";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
-describe("the home page's mini dashboard", () => {
+describe("the home page's figures", () => {
   it("shows the platform's figures only once each is worth showing", () => {
-    render(<MiniDashboardVisual figures={{ conferences: 12, reviews: null, papers: 340 }} />);
+    render(<LiveFigures figures={{ conferences: 12, reviews: null, papers: 340 }} />);
 
     const live = screen.getByRole("region", { name: "Acadex so far" });
     expect(live).toHaveTextContent("Conferences hosted");
@@ -16,10 +16,16 @@ describe("the home page's mini dashboard", () => {
     expect(live).not.toHaveTextContent("Reviews done");
   });
 
-  it("shows only the example conference on a new platform", () => {
-    render(<MiniDashboardVisual figures={{ conferences: null, reviews: null, papers: null }} />);
+  it("shows no figures on a new platform", () => {
+    render(<LiveFigures figures={{ conferences: null, reviews: null, papers: null }} />);
 
     expect(screen.queryByRole("region", { name: "Acadex so far" })).toBeNull();
+  });
+
+  it("labels the sample dashboard as an example", () => {
+    render(<ExampleConferenceCard />);
+
+    expect(screen.getByText("Example conference")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /example conference dashboard/i })).toBeInTheDocument();
   });
 });

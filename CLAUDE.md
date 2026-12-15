@@ -135,12 +135,22 @@ admin management of the disciplines list (it is seeded).
   `/contact?topic=call` is "Book a call", which every call-to-action uses:
   the owner wants conversations with organisers. All use
   `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`).
-- **Home page**: organiser-only. The hero visual is `MiniDashboardVisual`:
-  live platform figures (`lib/stats.ts`, each shown only once it is ≥ 10)
-  above an example conference that is labelled as an example. A "Demo Video"
-  section plays `public/demo/acadex-demo.mp4` (poster and captions beside
+- **Home page**: organiser-only, and no photographs: the owner tried them
+  (Dec 2026) and asked for a premium design without. The centrepiece is
+  `ManuscriptVisual` (`components/home-visuals.tsx`), a paper being marked by
+  two anonymous reviewers; below it, large serif headings, hairline rules and
+  one full-width ink band for the video. `LiveFigures` under the hero buttons
+  shows platform figures (`lib/stats.ts`, each only once it is ≥ 10);
+  `ExampleConferenceCard` is labelled as an example. A "Demo Video" section plays `public/demo/acadex-demo.mp4` (poster and captions beside
   it), with "Book a call with us today" next to it. The video is made in the
   separate `acadex-video` project (`node edit/web.mjs` writes these files).
+- **About page photographs**: `assets/photos`, both supplied by the owner,
+  shown through `components/photo.tsx` (`next/image`). The layout (alternating
+  photo and text rows) follows Fourwaves, as asked.
+- **Password boxes** have an eye (`components/password-input.tsx`). `Field`
+  uses it for any `type="password"`, so every form gets it. Its button is
+  called "Show password", so tests must find the box with
+  `getByLabel("Password", { exact: true })`.
 - **Seed**: `pnpm db:seed` (dev: disciplines, accounts, two demo conferences
   driven through the real workflow), `pnpm db:seed:reference` (disciplines
   only), `pnpm db:seed:demo` (demo data on a live site; needs `DEMO_PASSWORD`;
@@ -167,6 +177,8 @@ admin management of the disciplines list (it is seeded).
   live; prepared-but-unconfirmed uploads leave orphan objects.
 - `e2e/accessibility.spec.ts` runs axe over every page in both themes and
   fails on any CSP violation. Run it after any colour or markup change.
+  On a cold dev server pages compile as they are opened, so add
+  `--timeout 180000` or the organiser and administrator tests time out.
 
 ## Two rules that must not be broken
 
@@ -259,7 +271,9 @@ enable` needs admin to write into `Program Files`.
 ## Design
 
 Minimal and modern: generous whitespace, few borders, no decoration that does
-not carry meaning. Every page is "glass": frosted cards over a soft blue backdrop. The theme is "Ink and Cobalt", defined as tokens in
+not carry meaning. Every page is "glass": crisp, nearly solid cards over a
+faint blue backdrop. The owner found the first, blurrier version too hazy
+(Dec 2026): keep the blur small and the backdrop faint. The theme is "Ink and Cobalt", defined as tokens in
 `app/globals.css`.
 
 - Navy ink (`primary`) for buttons and the header; a brighter blue (`mark`)
@@ -291,7 +305,7 @@ not carry meaning. Every page is "glass": frosted cards over a soft blue backdro
 - Motion, all in `globals.css` and all switched off under
   `prefers-reduced-motion`: `page-enter` (content eases in), `reveal`
   (sections fade up as they scroll in; scroll-driven CSS, so browsers without
-  it just show the content), `float-slow`, and `data-glow` (a light that
+  it just show the content), `password-eye`, `manuscript-*` (the hero), and `data-glow` (a light that
   follows the pointer across a card, driven by the single listener in
   `components/pointer-glow.tsx`, mounted in the root layout). Buttons lift on
   hover and press in on click.
@@ -302,8 +316,8 @@ not carry meaning. Every page is "glass": frosted cards over a soft blue backdro
   uppercase "Academic Peer Review" beneath it, after the blue underline.
 - Signed-in pages render inside `RoleArea` (`components/role-area.tsx`); its
   links come from `components/nav.ts`.
-- Landing-page pictures are drawn in markup (`components/home-visuals.tsx`),
-  not image files.
+- Pictures of the product are drawn in markup (`components/home-visuals.tsx`),
+  not screenshots.
 - Icons are `lucide-react`.
 
 ## Profiles
