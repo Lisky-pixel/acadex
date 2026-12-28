@@ -48,7 +48,7 @@ export function ReviewForm({
         state={state}
         initial={initial.comments}
         required={false}
-        hint="What works, what does not, and what the authors should change. They will read it once the organisers decide, without knowing it was you."
+        hint="The paper’s strengths and weaknesses."
       />
 
       <fieldset className="min-w-0 space-y-3">
