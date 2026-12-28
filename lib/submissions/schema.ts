@@ -18,8 +18,8 @@ const text = (min: number, max: number, empty: string, long: string) =>
   z.string().trim().min(min, empty).max(max, long);
 
 /**
- * A paper's details as the form sends them. Topic and discipline arrive as a
- * choice from a list, or OTHER plus the typed value; `resolvePaperDetails`
+ * A paper's details as the form sends them. The topic arrives as a choice
+ * from the conference's list, or OTHER plus the typed value; `resolvePaperDetails`
  * turns that into what is stored.
  */
 export const paperDetailsSchema = z
@@ -39,8 +39,10 @@ export const paperDetailsSchema = z
     ),
     topic: z.string().trim().min(1, "Choose a topic.").max(300),
     topicOther: z.string().trim().max(200, "Keep the topic under 200 characters."),
-    disciplineId: z.string().trim().min(1, "Choose the broad area of research."),
-    disciplineOther: z.string().trim().max(200, "Keep this under 200 characters."),
+    // No longer asked for (owner, Dec 2026): papers sent before then keep
+    // theirs, and editing one leaves it alone.
+    disciplineId: z.string().trim().optional(),
+    disciplineOther: z.string().trim().max(200, "Keep this under 200 characters.").optional(),
     paperType: z.enum(PAPER_TYPES, "Choose the type of paper."),
     abstract: text(
       50,
@@ -71,8 +73,9 @@ export type PaperDetails = {
   contactEmail: string;
   institution: string;
   topic: string;
-  disciplineId: string | null;
-  disciplineOther: string | null;
+  /** Absent when the form did not ask, so an edit keeps what was there. */
+  disciplineId?: string | null;
+  disciplineOther?: string | null;
   paperType: (typeof PAPER_TYPES)[number];
   abstract: string;
 };
@@ -84,8 +87,12 @@ export function resolvePaperDetails(input: PaperDetailsInput): PaperDetails {
     contactEmail: input.contactEmail,
     institution: input.institution,
     topic: input.topic === OTHER ? input.topicOther : input.topic,
-    disciplineId: input.disciplineId === OTHER ? null : input.disciplineId,
-    disciplineOther: input.disciplineId === OTHER ? input.disciplineOther : null,
+    ...(input.disciplineId
+      ? {
+          disciplineId: input.disciplineId === OTHER ? null : input.disciplineId,
+          disciplineOther: input.disciplineId === OTHER ? (input.disciplineOther ?? null) : null,
+        }
+      : {}),
     paperType: input.paperType,
     abstract: input.abstract,
   };

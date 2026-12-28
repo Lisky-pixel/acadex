@@ -149,7 +149,7 @@ export type PaperRowDTO = {
   authorNames: string;
   institution: string;
   topic: string;
-  discipline: string;
+  discipline: string | null;
   paperType: PaperType;
   status: SubmissionStatus;
   submittedAt: string | null;
@@ -171,7 +171,7 @@ export function toPaperRowDTO(record: PaperRowRecord, now: Date = new Date()): P
     authorNames: record.authorNames,
     institution: record.institution,
     topic: record.topic,
-    discipline: record.discipline?.name ?? record.disciplineOther ?? "Other",
+    discipline: record.discipline?.name ?? record.disciplineOther ?? null,
     paperType: record.paperType,
     status: record.status,
     submittedAt: record.submittedAt?.toISOString() ?? null,
@@ -218,7 +218,7 @@ export type PaperDetailDTO = {
   contactEmail: string;
   institution: string;
   topic: string;
-  discipline: string;
+  discipline: string | null;
   paperType: PaperType;
   abstract: string;
   status: SubmissionStatus;
@@ -282,7 +282,7 @@ export function toPaperDetailDTO(
     contactEmail: record.contactEmail,
     institution: record.institution,
     topic: record.topic,
-    discipline: record.discipline?.name ?? record.disciplineOther ?? "Other",
+    discipline: record.discipline?.name ?? record.disciplineOther ?? null,
     paperType: record.paperType,
     abstract: record.abstract,
     status: record.status,

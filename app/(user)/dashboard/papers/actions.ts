@@ -45,8 +45,6 @@ function detailsFrom(formData: FormData) {
     institution: field("institution"),
     topic: field("topic"),
     topicOther: field("topicOther"),
-    disciplineId: field("disciplineId"),
-    disciplineOther: field("disciplineOther"),
     paperType: field("paperType"),
     abstract: field("abstract"),
   };

@@ -23,8 +23,6 @@ export type PaperFormValues = {
   institution: string;
   topic: string;
   topicOther: string;
-  disciplineId: string;
-  disciplineOther: string;
   paperType: string;
   abstract: string;
 };
@@ -37,13 +35,11 @@ export function PaperForm({
   conferenceId,
   paperId,
   topics,
-  disciplines,
   initial,
 }: {
   conferenceId?: string;
   paperId?: string;
   topics: string[];
-  disciplines: Array<{ id: string; name: string }>;
   initial: PaperFormValues;
 }) {
   const [state, action, pending] = useActionState(
@@ -52,7 +48,6 @@ export function PaperForm({
   );
   const value = (name: keyof PaperFormValues) => state.values?.[name] ?? initial[name];
   const [topic, setTopic] = useState(value("topic"));
-  const [discipline, setDiscipline] = useState(value("disciplineId"));
   const [abstract, setAbstract] = useState(value("abstract"));
 
   return (
@@ -65,50 +60,26 @@ export function PaperForm({
         <legend className="font-heading mb-1 text-xl font-medium">The paper</legend>
         <Field name="title" label="Title" state={state} defaultValue={value("title")} />
 
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
-          <div className="space-y-2">
-            <SelectField
-              name="topic"
-              label="Topic"
+        <div className="space-y-2 sm:max-w-md">
+          <SelectField
+            name="topic"
+            label="Topic"
+            state={state}
+            initial={value("topic")}
+            onChange={(event) => setTopic(event.target.value)}
+            options={[
+              ...topics.map((option) => ({ value: option, label: option })),
+              { value: OTHER, label: "Other" },
+            ]}
+          />
+          {topic === OTHER && (
+            <Field
+              name="topicOther"
+              label="Your topic"
               state={state}
-              initial={value("topic")}
-              onChange={(event) => setTopic(event.target.value)}
-              options={[
-                ...topics.map((option) => ({ value: option, label: option })),
-                { value: OTHER, label: "Other" },
-              ]}
+              defaultValue={value("topicOther")}
             />
-            {topic === OTHER && (
-              <Field
-                name="topicOther"
-                label="Your topic"
-                state={state}
-                defaultValue={value("topicOther")}
-              />
-            )}
-          </div>
-          <div className="space-y-2">
-            <SelectField
-              name="disciplineId"
-              label="Discipline or broad area of research"
-              state={state}
-              initial={value("disciplineId")}
-              onChange={(event) => setDiscipline(event.target.value)}
-              options={[
-                ...disciplines.map((option) => ({ value: option.id, label: option.name })),
-                { value: OTHER, label: "Other" },
-              ]}
-              hint="Where possible, your paper goes to reviewers in the same field."
-            />
-            {discipline === OTHER && (
-              <Field
-                name="disciplineOther"
-                label="Your area of research"
-                state={state}
-                defaultValue={value("disciplineOther")}
-              />
-            )}
-          </div>
+          )}
         </div>
 
         <ChoiceGroup

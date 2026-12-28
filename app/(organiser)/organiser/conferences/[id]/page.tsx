@@ -568,9 +568,12 @@ export default async function ConferencePage({
             <ReportCard title="Papers by topic">
               <BarList label="Papers by topic" items={report.summary.byTopic} />
             </ReportCard>
-            <ReportCard title="Papers by discipline">
-              <BarList label="Papers by discipline" items={report.summary.byDiscipline} />
-            </ReportCard>
+            {/* Only papers sent before the form stopped asking have one. */}
+            {report.summary.byDiscipline.length > 0 && (
+              <ReportCard title="Papers by discipline">
+                <BarList label="Papers by discipline" items={report.summary.byDiscipline} />
+              </ReportCard>
+            )}
             <ReportCard title="Papers by type">
               <BarList label="Papers by type" items={report.summary.byType} />
             </ReportCard>

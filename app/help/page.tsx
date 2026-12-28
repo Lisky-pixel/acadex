@@ -21,7 +21,7 @@ const QUESTIONS: Array<{ group: string; items: Array<[string, string]> }> = [
       ],
       [
         "Who reviews the papers?",
-        "Your participants do. When the call closes, each paper is given to two people who submitted to the same conference, never to its own author, with workloads kept even. Same-discipline reviewers and other institutions are preferred where possible.",
+        "Your participants do. When the call closes, each paper is given to two people who submitted to the same conference, never to its own author, with workloads kept even. Reviewers from other institutions are preferred where possible.",
       ],
       [
         "How do reviewers know they have papers to review?",

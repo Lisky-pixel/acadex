@@ -257,7 +257,7 @@ export default async function OrganiserPaperPage({
                 {paper.submittedAt ? formatDate(paper.submittedAt) : "—"}
               </Detail>
               <Detail term="Topic">{paper.topic}</Detail>
-              <Detail term="Discipline">{paper.discipline}</Detail>
+              {paper.discipline && <Detail term="Discipline">{paper.discipline}</Detail>}
               <Detail term="Type">{PAPER_TYPE_LABEL[paper.paperType]}</Detail>
               <Detail term="Originality declaration">
                 {paper.declarationAt ? `Confirmed ${formatDate(paper.declarationAt)}` : "—"}

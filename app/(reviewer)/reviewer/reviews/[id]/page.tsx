@@ -66,7 +66,7 @@ export default async function ReviewPage({
           <section aria-labelledby="about" className="glass space-y-5 rounded-3xl p-6 sm:p-8">
             <div className="flex flex-wrap gap-2 text-xs">
               <Chip>{paper.topic}</Chip>
-              <Chip>{paper.discipline}</Chip>
+              {paper.discipline && <Chip>{paper.discipline}</Chip>}
               <Chip>{PAPER_TYPE_LABEL[paper.paperType]}</Chip>
               {paper.assignment.isTiebreaker && (
                 <Chip>

@@ -70,7 +70,7 @@ export type ReviewerPaperDTO = {
   doubleBlind: boolean;
   format: SubmissionFormat;
   topic: string;
-  discipline: string;
+  discipline: string | null;
   paperType: PaperType;
   abstract: string;
   /** Null when the conference is double-blind. */
@@ -112,7 +112,7 @@ export function toReviewerPaperDTO(record: ReviewerPaperRecord): ReviewerPaperDT
     doubleBlind: blind,
     format: record.conference.submissionFormat,
     topic: record.topic,
-    discipline: record.discipline?.name ?? record.disciplineOther ?? "Other",
+    discipline: record.discipline?.name ?? record.disciplineOther ?? null,
     paperType: record.paperType,
     abstract: record.abstract,
     authorNames: blind ? null : record.authorNames,

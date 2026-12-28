@@ -6,7 +6,7 @@ import { RoleArea } from "@/components/role-area";
 import { requireRole } from "@/lib/auth/guards";
 import { findOwnInstitution } from "@/lib/conferences/pool";
 import { formatDate, isUuid } from "@/lib/format";
-import { findConferenceForSubmitting, findDisciplines, isOpenForPapers } from "@/lib/submissions";
+import { findConferenceForSubmitting, isOpenForPapers } from "@/lib/submissions";
 
 export const metadata: Metadata = { title: "Submit a paper" };
 
@@ -15,9 +15,8 @@ export default async function NewPaperPage({ searchParams }: PageProps<"/dashboa
   const { conference: conferenceId } = await searchParams;
   if (typeof conferenceId !== "string" || !isUuid(conferenceId)) notFound();
 
-  const [conference, disciplines, me] = await Promise.all([
+  const [conference, me] = await Promise.all([
     findConferenceForSubmitting(conferenceId, user.id),
-    findDisciplines(),
     findOwnInstitution(user.id),
   ]);
   if (!conference || !isOpenForPapers(conference)) notFound();
@@ -41,7 +40,6 @@ export default async function NewPaperPage({ searchParams }: PageProps<"/dashboa
         <PaperForm
           conferenceId={conference.id}
           topics={conference.topics}
-          disciplines={disciplines}
           initial={{
             title: "",
             authorNames: user.name,
@@ -49,8 +47,6 @@ export default async function NewPaperPage({ searchParams }: PageProps<"/dashboa
             institution: me,
             topic: "",
             topicOther: "",
-            disciplineId: "",
-            disciplineOther: "",
             paperType: "",
             abstract: "",
           }}

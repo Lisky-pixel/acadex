@@ -23,7 +23,8 @@ export type UserPaperDTO = {
   /** The topic is one of the conference's own list (otherwise it was typed). */
   topicListed: boolean;
   disciplineId: string | null;
-  discipline: string;
+  /** Null for papers sent after the form stopped asking. */
+  discipline: string | null;
   disciplineOther: string | null;
   paperType: PaperType;
   abstract: string;
@@ -65,7 +66,7 @@ export function toUserPaperDTO(record: OwnPaperRecord, now: Date = new Date()): 
     topic: record.topic,
     topicListed: conference.topics.includes(record.topic),
     disciplineId: record.disciplineId,
-    discipline: record.discipline?.name ?? record.disciplineOther ?? "Other",
+    discipline: record.discipline?.name ?? record.disciplineOther ?? null,
     disciplineOther: record.disciplineOther,
     paperType: record.paperType,
     abstract: record.abstract,

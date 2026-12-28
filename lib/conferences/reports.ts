@@ -24,7 +24,7 @@ export function countBy<T>(rows: T[], key: (row: T) => string): Count[] {
 export type PaperFacts = {
   status: SubmissionStatus;
   topic: string;
-  discipline: string;
+  discipline: string | null;
   paperType: PaperType;
   scores: number[];
 };
@@ -64,7 +64,10 @@ export function summarise(papers: PaperFacts[]): ConferenceSummary {
       scores.length > 0 ? round1(scores.reduce((sum, s) => sum + s, 0) / scores.length) : null,
     byStatus: countBy(inPlay, (paper) => STATUS_LABEL[paper.status]),
     byTopic: countBy(inPlay, (paper) => paper.topic),
-    byDiscipline: countBy(inPlay, (paper) => paper.discipline),
+    byDiscipline: countBy(
+      inPlay.filter((paper) => paper.discipline !== null),
+      (paper) => paper.discipline!,
+    ),
     byType: countBy(inPlay, (paper) => PAPER_TYPE_LABEL[paper.paperType]),
   };
 }
@@ -168,7 +171,7 @@ export async function findConferenceReport(conferenceId: string, now: Date = new
       papers.map((paper) => ({
         status: paper.status,
         topic: paper.topic,
-        discipline: paper.discipline?.name ?? paper.disciplineOther ?? "Other",
+        discipline: paper.discipline?.name ?? paper.disciplineOther ?? null,
         paperType: paper.paperType,
         scores: paper.reviews.map((review) => review.score ?? 0).filter((score) => score > 0),
       })),
@@ -241,7 +244,7 @@ export async function paperTable(conferenceId: string): Promise<Table> {
         paper.contactEmail,
         paper.institution,
         paper.topic,
-        paper.discipline?.name ?? paper.disciplineOther ?? "Other",
+        paper.discipline?.name ?? paper.disciplineOther ?? "",
         PAPER_TYPE_LABEL[paper.paperType],
         STATUS_LABEL[paper.status],
         iso(paper.submittedAt),

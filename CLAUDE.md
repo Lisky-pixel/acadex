@@ -87,8 +87,11 @@ admin management of the disciplines list (it is seeded).
   plan gets the whole review workflow, and plans differ only by submissions
   and support. Nothing in the app is gated by plan except the paper limit.
 - **Papers** (`lib/submissions`): fields are title, authors, contact email,
-  institution, topic (conference list or Other), discipline (platform list or
-  Other), type, abstract, file. Editable while `DRAFT` or `SUBMITTED`; locked
+  institution, topic (conference list or Other), type (Quantitative,
+  Qualitative, Conceptual, Literature review, no descriptions), abstract, file.
+  The discipline list was dropped from the form (owner, Dec 2026); older papers
+  keep theirs, it is still a matching preference when present, and pages hide
+  it when absent. Editable while `DRAFT` or `SUBMITTED`; locked
   once reviewers have it. Uploaded files (PDF/DOCX only) are scrubbed of names
   in their metadata, labelled "Author", before being stored.
 - **Matching** (`lib/matching`): candidates are the conference's

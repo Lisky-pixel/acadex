@@ -190,7 +190,7 @@ export default async function PaperPage({ params }: PageProps<"/dashboard/papers
             {paper.institution}
           </Detail>
           <Detail term="Topic">{paper.topic}</Detail>
-          <Detail term="Discipline">{paper.discipline}</Detail>
+          {paper.discipline && <Detail term="Discipline">{paper.discipline}</Detail>}
           <Detail term="Type">{PAPER_TYPE_LABEL[paper.paperType]}</Detail>
           <Detail term={paper.submittedAt ? "Submitted" : "Started"}>
             {formatDate(paper.submittedAt ?? paper.createdAt)}

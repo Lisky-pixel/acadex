@@ -259,8 +259,8 @@ export default async function HomePage() {
             Every discipline, one platform
           </h2>
           <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed text-pretty">
-            Papers are matched to reviewers in the same field wherever possible, from public health
-            to tourism and events.
+            Acadex runs the review for conferences in any field, from public health to tourism and
+            events.
           </p>
           <ul className="border-border mt-10 grid border-t sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
             {DISCIPLINES.map((name) => (
