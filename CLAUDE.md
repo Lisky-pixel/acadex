@@ -319,7 +319,8 @@ faint blue backdrop. The owner found the first, blurrier version too hazy
   spread the new theme as a circle from the switch. Without the API, or with
   reduced motion, it changes instantly.
 - The wordmark (`components/brand.tsx`) is "Acadex" with a small
-  uppercase "Academic Peer Review" beneath it, after the blue underline.
+  (9px) uppercase "Academic Peer Review" to its right after an upright blue
+  rule (owner, Dec 2026); on phones it drops beneath, after a flat rule.
 - Signed-in pages render inside `RoleArea` (`components/role-area.tsx`); its
   links come from `components/nav.ts`.
 - Pictures of the product are drawn in markup (`components/home-visuals.tsx`),
