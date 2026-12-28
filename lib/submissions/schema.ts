@@ -9,7 +9,7 @@ export const PAPER_TYPE_LABEL: Record<(typeof PAPER_TYPES)[number], string> = {
   QUANTITATIVE: "Quantitative",
   QUALITATIVE: "Qualitative",
   CONCEPTUAL: "Conceptual",
-  REVIEW: "Review",
+  REVIEW: "Literature review",
 };
 
 export const ABSTRACT_MAX = 5000;

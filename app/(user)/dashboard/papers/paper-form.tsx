@@ -29,13 +29,6 @@ export type PaperFormValues = {
   abstract: string;
 };
 
-const TYPE_DETAIL: Record<(typeof PAPER_TYPES)[number], string> = {
-  QUANTITATIVE: "Numbers, measurement and statistics",
-  QUALITATIVE: "Interviews, observation, texts",
-  CONCEPTUAL: "Theory and argument, no new data",
-  REVIEW: "A review of existing literature",
-};
-
 /**
  * A paper's details. With `paperId` it saves changes to an existing paper;
  * with `conferenceId` it starts a new draft for that conference.
@@ -127,7 +120,6 @@ export function PaperForm({
           options={PAPER_TYPES.map((type) => ({
             value: type,
             label: PAPER_TYPE_LABEL[type],
-            detail: TYPE_DETAIL[type],
           }))}
         />
 
