@@ -44,7 +44,7 @@ function statusOf(item: ReviewerQueueItemDTO): {
   if (item.bucket === "completed") return { label: "Submitted", tone: "success" };
   if (item.closed) return { label: "No longer needed", tone: "muted" };
   return {
-    label: item.bucket === "pending" ? "Needs your answer" : "In progress",
+    label: item.bucket === "pending" ? "Needs your review" : "In progress",
     tone: "progress",
   };
 }
