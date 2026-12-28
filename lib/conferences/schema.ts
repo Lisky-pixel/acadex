@@ -124,7 +124,10 @@ export function dateInputValue(value: Date | string | null | undefined): string 
   return new Date(value).toISOString().slice(0, 10);
 }
 
-export const CURRENCIES = ["NGN", "GHS", "KES", "ZAR", "USD", "EUR", "GBP"] as const;
+export const CURRENCIES = ["RWF", "NGN", "GHS", "KES", "UGX", "ZAR", "USD", "EUR", "GBP"] as const;
+
+/** Currencies with no smaller unit in use: shown without decimals. */
+const WHOLE_UNITS = new Set(["RWF", "UGX"]);
 
 export const paymentSchema = z.object({
   amount: z
@@ -141,11 +144,12 @@ export const paymentSchema = z.object({
 
 export type PaymentInput = z.infer<typeof paymentSchema>;
 
-/** "NGN 250,000.00" */
+/** "RWF 250,000", "NGN 250,000.00" */
 export function formatMoney(amountMinor: number, currency: string): string {
+  const digits = WHOLE_UNITS.has(currency) ? 0 : 2;
   return `${currency} ${(amountMinor / 100).toLocaleString("en", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   })}`;
 }
 

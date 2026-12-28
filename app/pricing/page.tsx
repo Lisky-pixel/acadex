@@ -5,7 +5,7 @@ import { Backdrop } from "@/components/backdrop";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
 import { getCurrentSession } from "@/lib/auth/guards";
-import { PLANS, type Plan, planPriceLabel } from "@/lib/billing/pricing";
+import { CURRENCY, PLANS, type Plan, planAmount } from "@/lib/billing/pricing";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -111,9 +111,13 @@ export default async function PricingPage() {
                 <p className="text-muted-foreground mt-1.5 min-h-[2.75rem] text-sm leading-snug">
                   {details.summary}
                 </p>
-                <p className="mt-6 flex items-baseline gap-1.5">
+                {/* The currency sits above the figure, so the price stays on one line. */}
+                <p className="text-muted-foreground mt-6 h-4 text-xs font-medium tracking-wide">
+                  {!custom && CURRENCY}
+                </p>
+                <p className="mt-1 flex items-baseline gap-1.5 whitespace-nowrap">
                   <span className="font-heading text-4xl font-medium tracking-tight tabular-nums">
-                    {custom ? "Custom" : planPriceLabel(plan)}
+                    {custom ? "Custom" : planAmount(plan)}
                   </span>
                   {!custom && <span className="text-muted-foreground text-sm">/ year</span>}
                 </p>
@@ -141,8 +145,8 @@ export default async function PricingPage() {
         </ul>
 
         <p className="text-muted-foreground -mt-8 text-sm leading-relaxed">
-          Prices are in naira. You pay the equivalent in your local currency, converted at the time
-          of payment.
+          Prices are in Rwandan francs (RWF). You pay the equivalent in your local currency,
+          converted at the time of payment.
         </p>
 
         <section aria-labelledby="included" className="glass rounded-3xl p-6 sm:p-10">

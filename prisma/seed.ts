@@ -578,7 +578,7 @@ async function seedDemo(domain: string, password: string) {
     data: {
       conferenceId: health.id,
       amountMinor: 35_000_000,
-      currency: "NGN",
+      currency: "RWF",
       description: "Advanced plan, one year (up to 150 submissions)",
       reference: "TRF-88412",
       paidAt: at(-35),

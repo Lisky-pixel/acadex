@@ -14,11 +14,16 @@ export type Plan = {
   name: string;
   /** The most submissions the plan allows; null for a custom number. */
   maxPapers: number | null;
-  /** In kobo, per year; null when the price is arranged on a call. */
+  /**
+   * In hundredths of the currency, per year, like every stored amount (the
+   * franc has no coins, so this is always a whole number of francs times 100).
+   * Null when the price is arranged on a call.
+   */
   priceMinor: number | null;
 };
 
-export const CURRENCY = "NGN";
+/** Rwandan francs (owner, Dec 2026; naira before that). */
+export const CURRENCY = "RWF";
 
 export const PLANS: Plan[] = [
   { id: "starter", name: "Starter", maxPapers: 15, priceMinor: 0 },
@@ -49,11 +54,15 @@ export function planLimitLabel(plan: Plan): string {
   return `More than ${largest.toLocaleString("en")} submissions`;
 }
 
-/** "₦150,000", "Free", "Custom". For display; invoices use formatMoney. */
+/** "150,000", "0": the figure alone, for the pricing page, which shows CURRENCY above it. */
+export function planAmount(plan: Plan): string {
+  return plan.priceMinor === null ? "" : (plan.priceMinor / 100).toLocaleString("en");
+}
+
+/** "RWF 150,000", "RWF 0", "Custom". For display; invoices use formatMoney. */
 export function planPriceLabel(plan: Plan): string {
   if (plan.priceMinor === null) return "Custom";
-  if (plan.priceMinor === 0) return "₦0";
-  return `₦${(plan.priceMinor / 100).toLocaleString("en")}`;
+  return `${CURRENCY} ${(plan.priceMinor / 100).toLocaleString("en")}`;
 }
 
 /** Invoices are due this many days after they are issued. */

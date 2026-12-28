@@ -66,15 +66,15 @@ admin management of the disciplines list (it is seeded).
   and reports; Excel or `?format=csv` export, built by `lib/conferences/xlsx.ts`) and `.../papers/[paperId]` (reviews, add/remove
   reviewer, decision). `requireOrganiserOf()` guards them.
 - **Conference requests and billing** (`lib/billing`, owner's choice of
-  "option 2", Oct 2026; yearly naira plans, Nov 2026): an organiser requests a
+  "option 2", Oct 2026; yearly plans, Nov 2026; in Rwandan francs since Dec 2026): an organiser requests a
   conference at `/organiser/conferences/new` and chooses a plan
-  (`lib/billing/pricing.ts`, the one place prices live: Starter ₦0 for 15
-  submissions, Essentials ₦150,000 for 50, Advanced ₦350,000 for 150, each per
-  year for one conference; Pro is custom, arranged on a call, and its
+  (`lib/billing/pricing.ts`, the one place prices live: Starter RWF 0 for 15
+  submissions, Essentials RWF 150,000 for 50, Advanced RWF 350,000 for 150, each
+  per year for one conference; Pro is custom, arranged on a call, and its
   conference is created by an administrator). The plan sets
   `Conference.packageName` and `submissionLimit`. It is stored `PENDING`
   (`Conference.status`); Starter has no invoice and goes straight to the
-  administrators. For a paid plan an invoice in NGN for the year is
+  administrators. For a paid plan an invoice in RWF for the year is
   issued and emailed at once with the administrator's payment instructions
   (an `AppSetting`, edited at `/admin/billing`). They pay outside the
   platform; an administrator marks the invoice paid (records a `Payment`,

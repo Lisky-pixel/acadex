@@ -388,7 +388,7 @@ export function PaymentForm({ conferenceId, today }: { conferenceId: string; tod
           name="currency"
           label="Currency"
           state={state}
-          initial={values.currency ?? "NGN"}
+          initial={values.currency ?? "RWF"}
           options={CURRENCIES.map((code) => ({ value: code, label: code }))}
         />
         <Field

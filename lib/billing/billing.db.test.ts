@@ -83,7 +83,7 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
     ).toBe(1);
 
     const invoice = await findInvoiceFor(organiser, invoiceId!);
-    expect(invoice).toMatchObject({ status: "UNPAID", amountMinor: 15_000_000, currency: "NGN" });
+    expect(invoice).toMatchObject({ status: "UNPAID", amountMinor: 15_000_000, currency: "RWF" });
     expect(invoice!.description).toBe(
       `Essentials plan, one year (up to 50 submissions) for Requested ${TAG}`,
     );
@@ -127,7 +127,7 @@ describe.skipIf(!dbAvailable)("conference requests", () => {
       await markInvoicePaid(admin, invoice.id, { paidAt: new Date(), reference: null }),
     ).toEqual({ ok: false, reason: "not_unpaid" });
     const payment = await db.payment.findUniqueOrThrow({ where: { invoiceId: invoice.id } });
-    expect(payment).toMatchObject({ amountMinor: 15_000_000, currency: "NGN" });
+    expect(payment).toMatchObject({ amountMinor: 15_000_000, currency: "RWF" });
 
     expect(await approveConference(admin, conferenceIds[0]!)).toEqual({ ok: true });
     expect(await approveConference(admin, conferenceIds[0]!)).toEqual({
