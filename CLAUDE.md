@@ -141,6 +141,8 @@ admin management of the disciplines list (it is seeded).
   `/contact?topic=call` is "Book a call", which every call-to-action uses:
   the owner wants conversations with organisers. All use
   `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`).
+- **Site menu** (owner, Dec 2026): Home | About us | Pricing | Contact us,
+  in that order (`SITE_LINKS`, `components/site-links.ts`).
 - **`/` redirects to `/about`** (owner, Dec 2026: visitors land on About),
   a temporary redirect in `next.config.ts`, so it can be undone without
   browsers caching it. The product page is at `/home`.

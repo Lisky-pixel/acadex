@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
+import { SITE_LINKS } from "@/components/site-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { HOME_PATH } from "@/lib/auth/routes";
@@ -35,15 +36,17 @@ export function SiteHeader({
         <Brand />
         <nav aria-label="Site" className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle className="mr-1" />
-          <Button asChild variant="ghost" size="lg" className="hidden md:inline-flex">
-            <Link href="/pricing">Pricing</Link>
-          </Button>
-          <Button asChild variant="ghost" size="lg" className="hidden md:inline-flex">
-            <Link href="/about">About us</Link>
-          </Button>
-          <Button asChild variant="ghost" size="lg">
-            <Link href="/contact">Contact us</Link>
-          </Button>
+          {SITE_LINKS.map((link) => (
+            <Button
+              key={link.href}
+              asChild
+              variant="ghost"
+              size="lg"
+              className={link.href === "/contact" ? undefined : "hidden lg:inline-flex"}
+            >
+              <Link href={link.href}>{link.label}</Link>
+            </Button>
+          ))}
           {role ? (
             <Button asChild size="lg" className="hidden sm:inline-flex">
               <Link href={HOME_PATH[role]}>Your dashboard</Link>
@@ -64,12 +67,7 @@ export function SiteHeader({
   );
 }
 
-const FOOTER_LINKS = [
-  { href: "/pricing", label: "Pricing" },
-  { href: "/about", label: "About us" },
-  { href: "/contact", label: "Contact us" },
-  { href: "/help", label: "Help" },
-];
+const FOOTER_LINKS = [...SITE_LINKS, { href: "/help", label: "Help" }];
 
 export function SiteFooter({ width = "max-w-6xl" }: { width?: string }) {
   return (

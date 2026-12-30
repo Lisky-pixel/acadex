@@ -31,6 +31,13 @@ describe("the home page's figures", () => {
 });
 
 describe("the public header", () => {
+  it("lists Home, About us, Pricing and Contact us in that order", () => {
+    render(<SiteHeader />);
+    const site = screen.getByRole("navigation", { name: "Site" });
+    const names = Array.from(site.querySelectorAll("a"), (link) => link.textContent);
+    expect(names.slice(0, 4)).toEqual(["Home", "About us", "Pricing", "Contact us"]);
+  });
+
   it("offers Contact us, and the way in or back to the dashboard", () => {
     const { rerender } = render(<SiteHeader />);
     expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/contact");
