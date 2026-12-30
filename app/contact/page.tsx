@@ -1,4 +1,4 @@
-import { CalendarPlus, Clock, MapPin, Phone, ReceiptText } from "lucide-react";
+import { CalendarPlus, Clock, Mail, MapPin, Phone, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EnquiryForm } from "@/app/contact/enquiry-form";
@@ -38,8 +38,9 @@ const POINTS: Array<{
 
 /** How to reach the team other than by the form. */
 const OFFICE = {
-  phone: "+250 785 241 570",
-  phoneHref: "tel:+250785241570",
+  phone: "+250 792 764 948",
+  phoneHref: "tel:+250792764948",
+  email: "acadex.org1@gmail.com",
   /** Shown under the number; null hides the line. */
   hours: "Monday to Friday, 9:00 AM to 5:00 PM CAT" as string | null,
   address: ["KG 111 Avenue, Rusororo", "Kigali, Rwanda"],
@@ -118,6 +119,20 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
                   {OFFICE.hours && (
                     <span className="text-muted-foreground block text-sm">{OFFICE.hours}</span>
                   )}
+                </dd>
+              </div>
+              <div className="flex gap-4 py-4">
+                <dt>
+                  <Mail aria-hidden className="text-mark mt-0.5 size-5" strokeWidth={1.75} />
+                  <span className="sr-only">Email</span>
+                </dt>
+                <dd className="min-w-0">
+                  <a
+                    href={`mailto:${OFFICE.email}`}
+                    className="font-medium break-all underline-offset-4 hover:underline"
+                  >
+                    {OFFICE.email}
+                  </a>
                 </dd>
               </div>
               <div className="flex gap-4 pt-4">

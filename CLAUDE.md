@@ -135,9 +135,9 @@ admin management of the disciplines list (it is seeded).
   section yet), `/help` (questions only) and `/contact`, the enquiry form
   (topic, organisation, conference, papers expected), emailed to every
   administrator (`lib/support.ts`), rate limited per address.
-  The contact page also shows the office phone and Kigali address (`OFFICE`
-  in `app/contact/page.tsx`; opening hours Monday to Friday, 9:00 AM to
-  5:00 PM CAT).
+  The contact page also shows the office phone, email and Kigali address
+  (`OFFICE` in `app/contact/page.tsx`; opening hours Monday to Friday,
+  9:00 AM to 5:00 PM CAT).
   `/contact?topic=call` is "Book a call", which every call-to-action uses:
   the owner wants conversations with organisers. All use
   `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`).
