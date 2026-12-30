@@ -41,7 +41,6 @@ export default function ErrorPage({
         </Button>
         <Button asChild variant="outline" size="lg" className="h-10 px-4 text-sm">
           {/* A full page load, not a client navigation: start clean. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/">Go to the start</a>
         </Button>
       </div>

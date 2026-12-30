@@ -65,7 +65,7 @@ async function expectNoViolations(page: Page, label: string) {
 }
 
 const PUBLIC_PAGES = [
-  "/",
+  "/home",
   "/login",
   "/register",
   "/contact",
@@ -213,7 +213,7 @@ test("the application's own pages do not violate its Content Security Policy", a
     }
   });
 
-  await page.goto("/");
+  await page.goto("/home");
   await page.goto("/login");
   await login(page, "admin@apr.local");
   for (const path of ["/admin", "/contact", "/help", "/profile"]) {

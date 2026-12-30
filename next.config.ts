@@ -25,6 +25,13 @@ const nextConfig: NextConfig = {
   // No need to advertise the framework and version.
   poweredByHeader: false,
 
+  // Visitors arriving at the site see About first (owner, Dec 2026); the
+  // product page lives at /home. Temporary, so browsers do not cache it and
+  // the root can become a page again without visitors stuck on the old rule.
+  async redirects() {
+    return [{ source: "/", destination: "/about", permanent: false }];
+  },
+
   async headers() {
     const headers = [...SECURITY_HEADERS];
     if (process.env.NODE_ENV === "production") {

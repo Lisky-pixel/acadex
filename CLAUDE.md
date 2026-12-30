@@ -141,7 +141,10 @@ admin management of the disciplines list (it is seeded).
   `/contact?topic=call` is "Book a call", which every call-to-action uses:
   the owner wants conversations with organisers. All use
   `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`).
-- **Home page**: organiser-only, and no photographs: the owner tried them
+- **`/` redirects to `/about`** (owner, Dec 2026: visitors land on About),
+  a temporary redirect in `next.config.ts`, so it can be undone without
+  browsers caching it. The product page is at `/home`.
+- **Home page** (`/home`): organiser-only, and no photographs: the owner tried them
   (Dec 2026) and asked for a premium design without. The centrepiece is
   `ManuscriptVisual` (`components/home-visuals.tsx`), a paper being marked by
   two anonymous reviewers; below it, large serif headings, hairline rules and

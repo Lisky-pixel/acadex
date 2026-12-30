@@ -1,4 +1,5 @@
 import { ArrowRight, BarChart3, EyeOff, UsersRound } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Backdrop } from "@/components/backdrop";
 import {
@@ -11,6 +12,8 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
 import { getCurrentSession } from "@/lib/auth/guards";
 import { findPublicStats } from "@/lib/stats";
+
+export const metadata: Metadata = { title: "Home" };
 
 const STEPS = [
   {
