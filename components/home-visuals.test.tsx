@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ExampleConferenceCard, LiveFigures } from "./home-visuals";
 import { SiteHeader } from "./site-chrome";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: () => {} }),
+  usePathname: () => "/home",
+}));
 
 describe("the home page's figures", () => {
   it("shows the platform's figures only once each is worth showing", () => {
@@ -36,6 +39,7 @@ describe("the public header", () => {
     const site = screen.getByRole("navigation", { name: "Site" });
     const names = Array.from(site.querySelectorAll("a"), (link) => link.textContent);
     expect(names.slice(0, 4)).toEqual(["Home", "About us", "Pricing", "Contact us"]);
+    expect(screen.getByRole("button", { name: "Open menu" })).toBeInTheDocument();
   });
 
   it("offers Contact us, and the way in or back to the dashboard", () => {

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { SITE_LINKS } from "@/components/site-links";
+import { SiteNav } from "@/components/site-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
 import { HOME_PATH } from "@/lib/auth/routes";
 import type { Role } from "@/lib/generated/prisma/client";
 import { cn } from "@/lib/utils";
@@ -14,8 +14,8 @@ const DEV_SERVICES = [
 
 /**
  * The floating glass bar on the public pages (home, pricing, about, contact,
- * help): the page scrolls beneath it. "Contact us" is always visible; on a
- * phone the other links give way to it, and the footer repeats them.
+ * help): the page scrolls beneath it. Its links are in `SiteNav`, which folds
+ * them into a menu below `lg`.
  */
 export function SiteHeader({
   role,
@@ -36,31 +36,9 @@ export function SiteHeader({
         <Brand />
         <nav aria-label="Site" className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle className="mr-1" />
-          {SITE_LINKS.map((link) => (
-            <Button
-              key={link.href}
-              asChild
-              variant="ghost"
-              size="lg"
-              className={link.href === "/contact" ? undefined : "hidden lg:inline-flex"}
-            >
-              <Link href={link.href}>{link.label}</Link>
-            </Button>
-          ))}
-          {role ? (
-            <Button asChild size="lg" className="hidden sm:inline-flex">
-              <Link href={HOME_PATH[role]}>Your dashboard</Link>
-            </Button>
-          ) : (
-            <>
-              <Button asChild variant="ghost" size="lg" className="hidden sm:inline-flex">
-                <Link href="/login">Sign in</Link>
-              </Button>
-              <Button asChild size="lg" className="hidden sm:inline-flex">
-                <Link href="/register">Get started</Link>
-              </Button>
-            </>
-          )}
+          <SiteNav
+            account={role ? { kind: "signed-in", href: HOME_PATH[role] } : { kind: "visitor" }}
+          />
         </nav>
       </div>
     </header>

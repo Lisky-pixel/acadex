@@ -142,7 +142,9 @@ admin management of the disciplines list (it is seeded).
   the owner wants conversations with organisers. All use
   `SiteHeader`/`SiteFooter` (`components/site-chrome.tsx`).
 - **Site menu** (owner, Dec 2026): Home | About us | Pricing | Contact us,
-  in that order (`SITE_LINKS`, `components/site-links.ts`).
+  in that order (`SITE_LINKS`, `components/site-links.ts`). Below `lg` the
+  links fold into a three-bar menu (`components/site-nav.tsx`, Radix
+  dropdown) that also holds Sign in and Get started.
 - **`/` redirects to `/about`** (owner, Dec 2026: visitors land on About),
   a temporary redirect in `next.config.ts`, so it can be undone without
   browsers caching it. The product page is at `/home`.
